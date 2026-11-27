@@ -1,0 +1,112 @@
+name: Compilar app
+
+# Cada vez que se sube un cambio a main (o al pulsar "Run workflow"),
+# GitHub prueba el código, compila la app y publica un "Release" con:
+#   - MiBiblioteca-instalador.exe  (instalador para Windows)
+#   - MiBiblioteca-portable.zip    (Windows sin instalar)
+#   - MiBiblioteca.apk             (Android)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+
+  windows:
+    needs: pruebas
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generar carpeta de Windows
+        run: flutter create --org com.mari --project-name gestor_libros --platforms=windows .
+      - name: Título de la ventana
+        shell: pwsh
+        run: |
+          $f = 'windows/runner/main.cpp'
+          (Get-Content $f) -replace 'L"gestor_libros"', 'L"Mi biblioteca"' | Set-Content $f
+      - run: flutter build windows --release
+      - name: Incluir el runtime de Visual C++
+        shell: pwsh
+        run: |
+          $dst = 'build\windows\x64\runner\Release'
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" $dst
+          }
+      - name: Crear instalador y versión portable
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=0.1.${{ github.run_number }}" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath dist\MiBiblioteca-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  android:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generar carpeta de Android
+        run: flutter create --org com.mari --project-name gestor_libros --platforms=android .
+      - name: Permisos y nombre de la app
+        run: |
+          m=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <application#' "$m"
+          sed -i 's#android:label="gestor_libros"#android:label="Mi biblioteca"#' "$m"
+      - run: flutter build apk --release
+      - run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/MiBiblioteca.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+
+  publicar:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Mi biblioteca 0.1.${{ github.run_number }}
+          body: |
+            **Windows:** descarga `MiBiblioteca-instalador.exe` y ábrelo.
+            Si Windows muestra "Windows protegió su PC", pulsa *Más información → Ejecutar de todas formas*.
+            ¿Sin instalar? Usa `MiBiblioteca-portable.zip`: descomprímelo y abre `gestor_libros.exe`.
+
+            **Android:** descarga `MiBiblioteca.apk` en el celular y ábrelo (permite instalar apps de origen desconocido).
+          files: dist/*

@@ -1,0 +1,28 @@
+name: gestor_libros
+description: Gestor personal de libros — registra los libros que tienes.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.6.0
+
+# Las versiones quedan en "any" para que `flutter pub get` elija las más
+# recientes compatibles con tu versión de Flutter.
+dependencies:
+  flutter:
+    sdk: flutter
+  http: any
+  path: any
+  path_provider: any
+  file_picker: any
+  syncfusion_flutter_pdf: any
+  html_unescape: any
+  mobile_scanner: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: any
+
+flutter:
+  uses-material-design: true

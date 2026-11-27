@@ -1,0 +1,178 @@
+/// Datos de la compra de un ejemplar (tienda, factura, fecha, precio).
+class Purchase {
+  const Purchase({this.store, this.invoiceNumber, this.date, this.price});
+
+  final String? store;
+  final String? invoiceNumber;
+  final DateTime? date;
+
+  /// Precio pagado por ejemplar.
+  final double? price;
+
+  bool get isEmpty =>
+      (store == null || store!.isEmpty) &&
+      (invoiceNumber == null || invoiceNumber!.isEmpty) &&
+      date == null &&
+      price == null;
+
+  Map<String, dynamic> toJson() => {
+        if (store != null) 'store': store,
+        if (invoiceNumber != null) 'invoiceNumber': invoiceNumber,
+        if (date != null) 'date': date!.toIso8601String(),
+        if (price != null) 'price': price,
+      };
+
+  factory Purchase.fromJson(Map<String, dynamic> j) => Purchase(
+        store: j['store'] as String?,
+        invoiceNumber: j['invoiceNumber'] as String?,
+        date: j['date'] == null ? null : DateTime.tryParse(j['date'] as String),
+        price: (j['price'] as num?)?.toDouble(),
+      );
+}
+
+/// Un libro de la biblioteca. Si `id` está vacío es un borrador que aún
+/// no se ha guardado.
+class Book {
+  const Book({
+    required this.id,
+    required this.title,
+    this.authors = const [],
+    this.isbn13,
+    this.isbn10,
+    this.publisher,
+    this.publishedDate,
+    this.pageCount,
+    this.description,
+    this.coverUrl,
+    this.language,
+    this.collection = defaultCollection,
+    this.tags = const [],
+    this.copies = 1,
+    required this.addedAt,
+    this.bookmarked = false,
+    this.purchase,
+    this.notes,
+  });
+
+  static const defaultCollection = 'Varios';
+
+  factory Book.blank() => Book(id: '', title: '', addedAt: DateTime.now());
+
+  final String id;
+  final String title;
+  final List<String> authors;
+  final String? isbn13;
+  final String? isbn10;
+  final String? publisher;
+
+  /// Como viene de la API: "2011", "2011-05" o "2011-05-03".
+  final String? publishedDate;
+  final int? pageCount;
+  final String? description;
+  final String? coverUrl;
+  final String? language;
+  final String collection;
+  final List<String> tags;
+  final int copies;
+  final DateTime addedAt;
+  final bool bookmarked;
+  final Purchase? purchase;
+  final String? notes;
+
+  String get authorsLabel => authors.join(', ');
+
+  String? get year => publishedDate == null
+      ? null
+      : RegExp(r'\d{4}').firstMatch(publishedDate!)?.group(0);
+
+  Book copyWith({
+    String? id,
+    String? title,
+    List<String>? authors,
+    String? isbn13,
+    String? isbn10,
+    String? publisher,
+    String? publishedDate,
+    int? pageCount,
+    String? description,
+    String? coverUrl,
+    String? language,
+    String? collection,
+    List<String>? tags,
+    int? copies,
+    DateTime? addedAt,
+    bool? bookmarked,
+    Purchase? purchase,
+    String? notes,
+  }) =>
+      Book(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        authors: authors ?? this.authors,
+        isbn13: isbn13 ?? this.isbn13,
+        isbn10: isbn10 ?? this.isbn10,
+        publisher: publisher ?? this.publisher,
+        publishedDate: publishedDate ?? this.publishedDate,
+        pageCount: pageCount ?? this.pageCount,
+        description: description ?? this.description,
+        coverUrl: coverUrl ?? this.coverUrl,
+        language: language ?? this.language,
+        collection: collection ?? this.collection,
+        tags: tags ?? this.tags,
+        copies: copies ?? this.copies,
+        addedAt: addedAt ?? this.addedAt,
+        bookmarked: bookmarked ?? this.bookmarked,
+        purchase: purchase ?? this.purchase,
+        notes: notes ?? this.notes,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'authors': authors,
+        if (isbn13 != null) 'isbn13': isbn13,
+        if (isbn10 != null) 'isbn10': isbn10,
+        if (publisher != null) 'publisher': publisher,
+        if (publishedDate != null) 'publishedDate': publishedDate,
+        if (pageCount != null) 'pageCount': pageCount,
+        if (description != null) 'description': description,
+        if (coverUrl != null) 'coverUrl': coverUrl,
+        if (language != null) 'language': language,
+        'collection': collection,
+        'tags': tags,
+        'copies': copies,
+        'addedAt': addedAt.toIso8601String(),
+        'bookmarked': bookmarked,
+        if (purchase != null && !purchase!.isEmpty)
+          'purchase': purchase!.toJson(),
+        if (notes != null) 'notes': notes,
+      };
+
+  factory Book.fromJson(Map<String, dynamic> j) => Book(
+        id: j['id'] as String,
+        title: (j['title'] as String?) ?? '',
+        authors: _stringList(j['authors']),
+        isbn13: j['isbn13'] as String?,
+        isbn10: j['isbn10'] as String?,
+        publisher: j['publisher'] as String?,
+        publishedDate: j['publishedDate'] as String?,
+        pageCount: (j['pageCount'] as num?)?.toInt(),
+        description: j['description'] as String?,
+        coverUrl: j['coverUrl'] as String?,
+        language: j['language'] as String?,
+        collection: (j['collection'] as String?) ?? defaultCollection,
+        tags: _stringList(j['tags']),
+        copies: (j['copies'] as num?)?.toInt() ?? 1,
+        addedAt: DateTime.tryParse((j['addedAt'] as String?) ?? '') ??
+            DateTime.now(),
+        bookmarked: (j['bookmarked'] as bool?) ?? false,
+        purchase: j['purchase'] == null
+            ? null
+            : Purchase.fromJson(
+                Map<String, dynamic>.from(j['purchase'] as Map)),
+        notes: j['notes'] as String?,
+      );
+
+  static List<String> _stringList(Object? value) =>
+      (value as List?)?.map((e) => e.toString()).toList() ?? const [];
+}

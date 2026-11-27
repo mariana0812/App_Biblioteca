@@ -1,0 +1,367 @@
+import 'package:flutter/material.dart';
+
+import '../../../../app_scope.dart';
+import '../../../../domain/isbn.dart';
+import '../../../../domain/models/book.dart';
+import '../../../../domain/text_utils.dart';
+import '../../../core/format.dart';
+import '../../../core/widgets/book_cover.dart';
+import '../../../core/widgets/collection_field.dart';
+
+/// Formulario para revisar un libro antes de agregarlo, o para editarlo.
+/// Devuelve `true` al cerrar si se guardó.
+class BookEditScreen extends StatefulWidget {
+  const BookEditScreen({super.key, required this.book, this.isNew = false});
+
+  final Book book;
+  final bool isNew;
+
+  @override
+  State<BookEditScreen> createState() => _BookEditScreenState();
+}
+
+class _BookEditScreenState extends State<BookEditScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final Book _b = widget.book;
+
+  late final _title = TextEditingController(text: _b.title);
+  late final _authors = TextEditingController(text: _b.authors.join(', '));
+  late final _isbn13 = TextEditingController(text: _b.isbn13 ?? '');
+  late final _isbn10 = TextEditingController(text: _b.isbn10 ?? '');
+  late final _publisher = TextEditingController(text: _b.publisher ?? '');
+  late final _published = TextEditingController(text: _b.publishedDate ?? '');
+  late final _pages = TextEditingController(text: _b.pageCount?.toString() ?? '');
+  late final _collection = TextEditingController(text: _b.collection);
+  late final _tags = TextEditingController(text: _b.tags.join(', '));
+  late final _copies = TextEditingController(text: '${_b.copies}');
+  late final _description = TextEditingController(text: _b.description ?? '');
+  late final _cover = TextEditingController(text: _b.coverUrl ?? '');
+  late final _notes = TextEditingController(text: _b.notes ?? '');
+  late final _store = TextEditingController(text: _b.purchase?.store ?? '');
+  late final _invoice = TextEditingController(text: _b.purchase?.invoiceNumber ?? '');
+  late final _purchaseDate = TextEditingController(
+    text: _b.purchase?.date == null ? '' : formatDate(_b.purchase!.date!),
+  );
+  late final _price = TextEditingController(
+    text: _b.purchase?.price == null ? '' : _b.purchase!.price!.round().toString(),
+  );
+
+  bool _saving = false;
+
+  List<TextEditingController> get _all => [
+        _title, _authors, _isbn13, _isbn10, _publisher, _published, _pages,
+        _collection, _tags, _copies, _description, _cover, _notes, _store,
+        _invoice, _purchaseDate, _price,
+      ];
+
+  @override
+  void dispose() {
+    for (final c in _all) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _nullIfEmpty(String s) => s.trim().isEmpty ? null : s.trim();
+
+  Book _buildBook() {
+    final isbn13 = Isbn.normalize(_isbn13.text);
+    final isbn10Raw = Isbn.clean(_isbn10.text);
+    final purchase = Purchase(
+      store: _nullIfEmpty(_store.text),
+      invoiceNumber: _nullIfEmpty(_invoice.text),
+      date: parseDate(_purchaseDate.text),
+      price: parseMoney(_price.text),
+    );
+    return Book(
+      id: _b.id,
+      title: _title.text.trim(),
+      authors: splitList(_authors.text),
+      isbn13: isbn13,
+      isbn10: isbn10Raw.isNotEmpty
+          ? isbn10Raw
+          : (isbn13 == null ? null : Isbn.to10(isbn13)),
+      publisher: _nullIfEmpty(_publisher.text),
+      publishedDate: _nullIfEmpty(_published.text),
+      pageCount: int.tryParse(_pages.text.trim()),
+      description: _nullIfEmpty(_description.text),
+      coverUrl: _nullIfEmpty(_cover.text),
+      language: _b.language,
+      collection: _nullIfEmpty(_collection.text) ?? Book.defaultCollection,
+      tags: splitList(_tags.text),
+      copies: int.tryParse(_copies.text.trim()) ?? 1,
+      addedAt: _b.addedAt,
+      bookmarked: _b.bookmarked,
+      purchase: purchase.isEmpty ? null : purchase,
+      notes: _nullIfEmpty(_notes.text),
+    );
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final library = AppScope.of(context).library;
+    final book = _buildBook();
+    setState(() => _saving = true);
+
+    try {
+      if (!widget.isNew) {
+        await library.update(book);
+      } else {
+        final existing = book.isbn13 == null ? null : library.byIsbn(book.isbn13!);
+        if (existing != null) {
+          final choice = await _askDuplicate(existing);
+          if (!mounted || choice == null) return;
+          if (choice == _DuplicateChoice.addCopy) {
+            await library.update(
+              existing.copyWith(copies: existing.copies + book.copies),
+            );
+          } else {
+            await library.add(book);
+          }
+        } else {
+          await library.add(book);
+        }
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<_DuplicateChoice?> _askDuplicate(Book existing) =>
+      showDialog<_DuplicateChoice>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Ya tienes este libro'),
+          content: Text(
+            '«${existing.title}» ya está en tu biblioteca '
+            '(${existing.copies} ${existing.copies == 1 ? 'copia' : 'copias'}).',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, _DuplicateChoice.separate),
+              child: const Text('Guardar aparte'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, _DuplicateChoice.addCopy),
+              child: const Text('Sumar una copia'),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final library = AppScope.of(context).library;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.isNew ? 'Agregar libro' : 'Editar libro'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton.tonal(
+              onPressed: _saving ? null : _save,
+              child: const Text('Guardar'),
+            ),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BookCover(book: widget.book, width: 96, height: 144, radius: 6),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _field(
+                            _title,
+                            'Título',
+                            maxLines: 2,
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Escribe el título'
+                                : null,
+                          ),
+                          _field(
+                            _authors,
+                            'Autores',
+                            helper: 'Sepáralos con comas',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                _section('Datos del libro'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _field(
+                        _isbn13,
+                        'ISBN 13',
+                        keyboard: TextInputType.number,
+                        validator: (v) => (v == null ||
+                                v.trim().isEmpty ||
+                                Isbn.normalize(v) != null)
+                            ? null
+                            : 'ISBN no válido',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: _field(_isbn10, 'ISBN 10')),
+                  ],
+                ),
+                _field(_publisher, 'Editorial'),
+                Row(
+                  children: [
+                    Expanded(child: _field(_published, 'Publicado (año)')),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _field(
+                        _pages,
+                        'Páginas',
+                        keyboard: TextInputType.number,
+                        validator: (v) => (v == null ||
+                                v.trim().isEmpty ||
+                                int.tryParse(v.trim()) != null)
+                            ? null
+                            : 'Solo números',
+                      ),
+                    ),
+                  ],
+                ),
+                _field(_description, 'Descripción', maxLines: 6),
+                _field(_cover, 'URL de la portada', keyboard: TextInputType.url),
+                _section('Tu ejemplar'),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: CollectionField(
+                    controller: _collection,
+                    collections: library.collections,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _field(
+                        _tags,
+                        'Etiquetas',
+                        helper: 'Ej.: pendiente, prestado',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _field(
+                        _copies,
+                        'Copias',
+                        keyboard: TextInputType.number,
+                        validator: (v) => (int.tryParse(v?.trim() ?? '') ?? 0) >= 1
+                            ? null
+                            : 'Mínimo 1',
+                      ),
+                    ),
+                  ],
+                ),
+                _field(_notes, 'Notas', maxLines: 3),
+                _section('Compra'),
+                Row(
+                  children: [
+                    Expanded(child: _field(_store, 'Tienda')),
+                    const SizedBox(width: 12),
+                    Expanded(child: _field(_invoice, 'N.º de factura')),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _field(
+                        _purchaseDate,
+                        'Fecha (dd/mm/aaaa)',
+                        keyboard: TextInputType.datetime,
+                        validator: (v) => (v == null ||
+                                v.trim().isEmpty ||
+                                parseDate(v) != null)
+                            ? null
+                            : 'Usa dd/mm/aaaa',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _field(
+                        _price,
+                        'Precio pagado',
+                        keyboard: TextInputType.number,
+                        validator: (v) => (v == null ||
+                                v.trim().isEmpty ||
+                                parseMoney(v) != null)
+                            ? null
+                            : 'Solo números',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: const Icon(Icons.check),
+                  label: Text(widget.isNew ? 'Agregar a mi biblioteca' : 'Guardar cambios'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
+        child: Text(
+          title,
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? helper,
+    int maxLines = 1,
+    TextInputType? keyboard,
+    FormFieldValidator<String>? validator,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          minLines: 1,
+          keyboardType: maxLines > 1 ? TextInputType.multiline : keyboard,
+          validator: validator,
+          decoration: InputDecoration(
+            labelText: label,
+            helperText: helper,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
+}
+
+enum _DuplicateChoice { addCopy, separate }
