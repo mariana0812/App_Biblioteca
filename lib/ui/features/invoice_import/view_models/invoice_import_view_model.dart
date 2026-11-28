@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../data/repositories/book_lookup_repository.dart';
@@ -57,8 +58,8 @@ class InvoiceImportViewModel extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> loadFile(String path, String name) async {
-    fileName = name;
+  Future<void> loadFile(PlatformFile file) async {
+    fileName = file.name;
     parsing = true;
     error = null;
     invoice = null;
@@ -66,7 +67,7 @@ class InvoiceImportViewModel extends ChangeNotifier {
     _notify();
 
     try {
-      final parsed = await invoices.parseFile(path);
+      final parsed = invoices.parseBytes(await file.readAsBytes());
       invoice = parsed;
       items = [
         for (final it in parsed.items)

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -7,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../app_scope.dart';
 import '../../../core/format.dart';
-import '../../../core/platform.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -17,16 +15,13 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final bytes = Uint8List.fromList(utf8.encode(library.exportJson()));
     try {
-      final path = await FilePicker.platform.saveFile(
+      final saved = await FilePicker.saveFile(
         dialogTitle: 'Guardar respaldo',
         fileName: 'biblioteca-${formatIsoDate(DateTime.now())}.json',
-        type: FileType.custom,
-        allowedExtensions: const ['json'],
+        mimeType: 'application/json',
         bytes: bytes,
       );
-      if (path == null) return;
-      // En escritorio el selector solo devuelve la ruta: escribimos nosotros.
-      if (!isMobile) await File(path).writeAsBytes(bytes);
+      if (saved == null) return;
       messenger.showSnackBar(const SnackBar(content: Text('Respaldo guardado')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('No se pudo guardar: $e')));
@@ -37,14 +32,14 @@ class SettingsScreen extends StatelessWidget {
     final library = AppScope.of(context).library;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
         dialogTitle: 'Elige un respaldo (.json)',
         type: FileType.custom,
         allowedExtensions: const ['json'],
       );
-      final path = result?.files.single.path;
-      if (path == null) return;
-      final added = await library.importJson(await File(path).readAsString());
+      if (file == null) return;
+      final added =
+          await library.importJson(utf8.decode(await file.readAsBytes()));
       messenger.showSnackBar(
         SnackBar(content: Text('Se agregaron $added libros del respaldo')),
       );

@@ -42,14 +42,13 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       dialogTitle: 'Elige la factura en PDF',
       type: FileType.custom,
       allowedExtensions: const ['pdf'],
     );
-    final file = result?.files.single;
-    if (file == null || file.path == null || !mounted) return;
-    await _vm!.loadFile(file.path!, file.name);
+    if (file == null || !mounted) return;
+    await _vm!.loadFile(file);
   }
 
   Future<void> _import() async {
