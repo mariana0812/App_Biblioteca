@@ -31,6 +31,14 @@ class LocalStorageService {
     return Map<String, dynamic>.from(jsonDecode(text) as Map);
   }
 
+  Future<void> delete() async {
+    final f = await file();
+    for (final path in [f.path, '${f.path}.bak', '${f.path}.tmp']) {
+      final x = File(path);
+      if (await x.exists()) await x.delete();
+    }
+  }
+
   Future<void> write(Map<String, dynamic> data) async {
     final f = await file();
     final tmp = File('${f.path}.tmp');

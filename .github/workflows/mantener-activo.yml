@@ -1,0 +1,25 @@
+name: Mantener Supabase activo
+
+# El plan gratis de Supabase pausa el proyecto tras una semana sin uso.
+# Esta tarea hace una consulta pequeña cada 3 días para evitarlo.
+on:
+  schedule:
+    - cron: '17 13 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consultar la base de datos
+        run: |
+          URL=$(grep -oP "supabaseUrl = '\K[^']+" lib/config.dart || true)
+          KEY=$(grep -oP "supabaseKey = '\K[^']+" lib/config.dart || true)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "Supabase no está configurado todavía."
+            exit 0
+          fi
+          curl -fsS "$URL/rest/v1/settings?select=user_id&limit=1" -H "apikey: $KEY"
+          echo
+          echo "Proyecto activo."

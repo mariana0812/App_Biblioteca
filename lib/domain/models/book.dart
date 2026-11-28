@@ -49,10 +49,11 @@ class Book {
     this.tags = const [],
     this.copies = 1,
     required this.addedAt,
+    DateTime? updatedAt,
     this.bookmarked = false,
     this.purchase,
     this.notes,
-  });
+  }) : updatedAt = updatedAt ?? addedAt;
 
   static const defaultCollection = 'Varios';
 
@@ -75,6 +76,9 @@ class Book {
   final List<String> tags;
   final int copies;
   final DateTime addedAt;
+
+  /// Último cambio; decide qué versión gana al sincronizar.
+  final DateTime updatedAt;
   final bool bookmarked;
   final Purchase? purchase;
   final String? notes;
@@ -101,6 +105,7 @@ class Book {
     List<String>? tags,
     int? copies,
     DateTime? addedAt,
+    DateTime? updatedAt,
     bool? bookmarked,
     Purchase? purchase,
     String? notes,
@@ -121,6 +126,7 @@ class Book {
         tags: tags ?? this.tags,
         copies: copies ?? this.copies,
         addedAt: addedAt ?? this.addedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
         bookmarked: bookmarked ?? this.bookmarked,
         purchase: purchase ?? this.purchase,
         notes: notes ?? this.notes,
@@ -142,6 +148,7 @@ class Book {
         'tags': tags,
         'copies': copies,
         'addedAt': addedAt.toIso8601String(),
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
         'bookmarked': bookmarked,
         if (purchase != null && !purchase!.isEmpty)
           'purchase': purchase!.toJson(),
@@ -165,6 +172,7 @@ class Book {
         copies: (j['copies'] as num?)?.toInt() ?? 1,
         addedAt: DateTime.tryParse((j['addedAt'] as String?) ?? '') ??
             DateTime.now(),
+        updatedAt: DateTime.tryParse((j['updatedAt'] as String?) ?? ''),
         bookmarked: (j['bookmarked'] as bool?) ?? false,
         purchase: j['purchase'] == null
             ? null

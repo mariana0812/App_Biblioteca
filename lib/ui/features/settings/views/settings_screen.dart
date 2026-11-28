@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app_scope.dart';
 import '../../../core/format.dart';
+import '../../account/views/account_widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -61,6 +62,8 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const AccountCard(),
+                const SizedBox(height: 12),
                 Card(
                   elevation: 0,
                   color: Colors.white,

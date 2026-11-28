@@ -103,6 +103,9 @@ class LibraryViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Vuelve a dibujar después de cambios que llegaron de la nube.
+  void refresh() => notifyListeners();
+
   void setQuery(String value) {
     _query = value;
     notifyListeners();

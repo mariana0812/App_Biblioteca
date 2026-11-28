@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app_scope.dart';
 import '../../../../domain/models/book.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../account/views/account_widgets.dart';
 import '../../add_book/views/add_book_sheet.dart';
 import '../../book_detail/views/book_detail_screen.dart';
 import '../view_models/library_view_model.dart';
@@ -62,6 +63,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 )
               : const Text('Biblioteca'),
           actions: [
+            const SyncStatusButton(),
             IconButton(
               tooltip: _searching ? 'Cerrar búsqueda' : 'Buscar',
               icon: Icon(_searching ? Icons.close : Icons.search),
@@ -317,6 +319,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final account = AppScope.of(context).account;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -336,6 +339,14 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.black54, fontSize: 15),
             ),
+            if (!hasBooks && account.available && !account.signedIn) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => openAccountScreen(context),
+                icon: const Icon(Icons.login),
+                label: const Text('¿Ya tienes cuenta? Inicia sesión'),
+              ),
+            ],
           ],
         ),
       ),
