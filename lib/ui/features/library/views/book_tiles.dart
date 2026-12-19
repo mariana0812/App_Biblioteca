@@ -1,35 +1,119 @@
 import 'package:flutter/material.dart';
 
 import '../../../../domain/models/book.dart';
+import '../../../core/theme.dart';
 import '../../../core/widgets/book_cover.dart';
+import '../../../core/widgets/status_widgets.dart';
 
-enum BookAction { edit, addCopy, delete }
+enum BookAction { edit, status, addCopy, delete }
 
-/// Renglón de la lista (vista de celular).
+/// "96 págs · Buscalibre"
+String bookMeta(Book book) => [
+      if (book.pageCount != null) '${book.pageCount} págs',
+      if (book.purchase?.store != null) book.purchase!.store!,
+      if (book.copies > 1) '${book.copies} copias',
+    ].join(' · ');
+
+/// Portada con su estado, título y autor (vista de cuadrícula).
+class BookGridTile extends StatelessWidget {
+  const BookGridTile({
+    super.key,
+    required this.book,
+    required this.onTap,
+    this.selected = false,
+    this.badgeOnTop = false,
+  });
+
+  final Book book;
+  final VoidCallback onTap;
+  final bool selected;
+
+  /// En escritorio la pastilla va arriba a la derecha; en el celular, abajo.
+  final bool badgeOnTop;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = bookMeta(book);
+    final showBadge = book.status != ReadingStatus.read || badgeOnTop;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 2 / 3,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(5),
+                border: selected
+                    ? Border.all(color: AppColors.accent, width: 3)
+                    : null,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  BookCover(book: book, radius: 4, shadow: true),
+                  if (showBadge)
+                    Positioned(
+                      top: badgeOnTop ? 6 : null,
+                      right: 6,
+                      left: badgeOnTop ? null : 6,
+                      bottom: badgeOnTop ? null : 6,
+                      child: Align(
+                        alignment: badgeOnTop ? Alignment.topRight : Alignment.bottomCenter,
+                        child: StatusChip(book: book, small: true),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            book.title.isEmpty ? '(Sin título)' : book.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.25),
+          ),
+          if (book.authors.isNotEmpty)
+            Text(
+              book.authorsLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.inkSoft, fontStyle: FontStyle.italic),
+            ),
+          if (meta.isNotEmpty)
+            Text(
+              meta,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: AppColors.muted),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Renglón de la vista de lista.
 class BookListTile extends StatelessWidget {
   const BookListTile({
     super.key,
     required this.book,
     required this.onTap,
-    required this.onBookmark,
     required this.onAction,
   });
 
   final Book book;
   final VoidCallback onTap;
-  final VoidCallback onBookmark;
   final ValueChanged<BookAction> onAction;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final details = [
-      if (book.pageCount != null) '${book.pageCount} páginas',
-      if (book.copies > 1) '${book.copies} copias',
-    ].join(' · ');
-
+    final meta = bookMeta(book);
     return Material(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -39,7 +123,7 @@ class BookListTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BookCover(book: book, width: 48, height: 72, radius: 4),
+              BookCover(book: book, width: 48, height: 72, radius: 3, shadow: true),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -49,124 +133,23 @@ class BookListTile extends StatelessWidget {
                       book.title.isEmpty ? '(Sin título)' : book.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                     if (book.authors.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          book.authorsLabel,
+                      Text(book.authorsLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ),
-                    if (details.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          details,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: Colors.black54),
-                        ),
-                      ),
+                          style: const TextStyle(color: AppColors.inkSoft, fontSize: 13)),
+                    if (meta.isNotEmpty)
+                      Text(meta, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    const SizedBox(height: 6),
+                    StatusChip(book: book, small: true),
                   ],
                 ),
               ),
-              Column(
-                children: [
-                  IconButton(
-                    tooltip: book.bookmarked ? 'Quitar marcador' : 'Marcar',
-                    icon: Icon(
-                      book.bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                      color: book.bookmarked
-                          ? theme.colorScheme.primary
-                          : Colors.black45,
-                    ),
-                    onPressed: onBookmark,
-                  ),
-                  BookActionsMenu(onAction: onAction),
-                ],
-              ),
+              BookActionsMenu(onAction: onAction),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tarjeta con portada (vista de escritorio).
-class BookGridTile extends StatelessWidget {
-  const BookGridTile({
-    super.key,
-    required this.book,
-    required this.onTap,
-    required this.onBookmark,
-  });
-
-  final Book book;
-  final VoidCallback onTap;
-  final VoidCallback onBookmark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: BookCover(book: book, radius: 8, shadow: true),
-                  ),
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    child: Material(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: onBookmark,
-                        child: Padding(
-                          padding: const EdgeInsets.all(5),
-                          child: Icon(
-                            book.bookmarked
-                                ? Icons.bookmark
-                                : Icons.bookmark_border,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              book.title.isEmpty ? '(Sin título)' : book.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            Text(
-              book.authorsLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
-            ),
-          ],
         ),
       ),
     );
@@ -183,9 +166,10 @@ class BookActionsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<BookAction>(
       tooltip: 'Más opciones',
-      icon: Icon(Icons.more_horiz, color: color),
+      icon: Icon(Icons.more_horiz, color: color ?? AppColors.muted),
       onSelected: onAction,
       itemBuilder: (context) => const [
+        PopupMenuItem(value: BookAction.status, child: Text('Cambiar estado')),
         PopupMenuItem(value: BookAction.edit, child: Text('Editar')),
         PopupMenuItem(value: BookAction.addCopy, child: Text('Sumar una copia')),
         PopupMenuItem(value: BookAction.delete, child: Text('Eliminar')),

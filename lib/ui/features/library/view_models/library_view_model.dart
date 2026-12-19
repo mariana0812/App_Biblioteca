@@ -42,6 +42,50 @@ class LibraryViewModel extends ChangeNotifier {
   LibraryView _view = LibraryView.books;
   LibraryView get view => _view;
 
+  /// null = todos los libros que tienes (sin la lista de deseos).
+  ReadingStatus? _status;
+  ReadingStatus? get statusFilter => _status;
+
+  bool _grid = true;
+  bool get gridView => _grid;
+
+  /// Libro abierto en el panel de detalle rápido (escritorio).
+  String? _selectedId;
+  Book? get selectedBook => _selectedId == null ? null : _repo.byId(_selectedId!);
+
+  /// Libros que tienes (todo menos la lista de deseos).
+  List<Book> get ownedBooks => _repo.books.where((b) => b.owned).toList();
+
+  int countFor(ReadingStatus status) =>
+      _repo.books.where((b) => b.status == status).length;
+
+  /// Libros leídos sobre los que tienes, para "Mi lectura".
+  int get readCount => countFor(ReadingStatus.read);
+  int get readThisYear => _repo.books
+      .where((b) =>
+          b.status == ReadingStatus.read &&
+          (b.finishedAt ?? b.updatedAt).year == DateTime.now().year)
+      .length;
+  double get readRatio =>
+      ownedBooks.isEmpty ? 0 : readCount / ownedBooks.length;
+
+  /// Lo pagado por todos los ejemplares con precio registrado.
+  double get totalSpent => _repo.books.fold(0.0, (sum, b) {
+        final p = b.purchase?.price;
+        return p == null ? sum : sum + p * b.copies;
+      });
+
+  Map<String, double> get spentByStore {
+    final m = <String, double>{};
+    for (final b in _repo.books) {
+      final p = b.purchase?.price;
+      if (p == null) continue;
+      final store = (b.purchase?.store?.isNotEmpty ?? false) ? b.purchase!.store! : 'Sin tienda';
+      m[store] = (m[store] ?? 0) + p * b.copies;
+    }
+    return m;
+  }
+
   List<Book> get allBooks => _repo.books;
   List<String> get collections => _repo.collections;
 
@@ -69,6 +113,7 @@ class LibraryViewModel extends ChangeNotifier {
   List<Book> get visibleBooks {
     final q = foldForSearch(_query.trim());
     final list = _repo.books.where((b) {
+      if (_status == null ? !b.owned : b.status != _status) return false;
       if (_collection != null && b.collection != _collection) return false;
       if (_tag != null && !b.tags.contains(_tag)) return false;
       if (q.isEmpty) return true;
@@ -105,6 +150,25 @@ class LibraryViewModel extends ChangeNotifier {
 
   /// Vuelve a dibujar después de cambios que llegaron de la nube.
   void refresh() => notifyListeners();
+
+  void setStatusFilter(ReadingStatus? status) {
+    _status = status;
+    _view = LibraryView.books;
+    notifyListeners();
+  }
+
+  void toggleGrid(bool grid) {
+    _grid = grid;
+    notifyListeners();
+  }
+
+  void selectBook(String? id) {
+    _selectedId = id;
+    notifyListeners();
+  }
+
+  Future<void> setStatus(Book book, ReadingStatus status, {int? progress}) =>
+      update(book.withStatus(status, progress: progress));
 
   void setQuery(String value) {
     _query = value;
@@ -154,6 +218,7 @@ class LibraryViewModel extends ChangeNotifier {
   }
 
   Future<void> delete(String id) async {
+    if (_selectedId == id) _selectedId = null;
     await _repo.delete(id);
     notifyListeners();
   }

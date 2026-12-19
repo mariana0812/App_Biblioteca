@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app_scope.dart';
+import '../../../core/theme.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../view_models/account_view_model.dart';
 import 'account_screen.dart';
@@ -94,7 +95,11 @@ class AccountCard extends StatelessWidget {
         if (!account.signedIn) {
           return Card(
             elevation: 0,
-            color: Colors.white,
+            color: AppColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.line),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -111,6 +116,7 @@ class AccountCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
+                    style: AppTheme.filled(),
                     onPressed: () => openAccountScreen(context),
                     icon: const Icon(Icons.login),
                     label: const Text('Iniciar sesión o crear cuenta'),
@@ -129,7 +135,11 @@ class AccountCard extends StatelessWidget {
         };
         return Card(
           elevation: 0,
-          color: Colors.white,
+          color: AppColors.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColors.line),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -159,6 +169,7 @@ class AccountCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
+                      style: AppTheme.outlined(),
                       onPressed: syncing ? null : account.sync,
                       icon: const Icon(Icons.sync),
                       label: const Text('Sincronizar ahora'),

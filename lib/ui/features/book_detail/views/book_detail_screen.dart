@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../../app_scope.dart';
 import '../../../../domain/models/book.dart';
 import '../../../core/format.dart';
+import '../../../core/theme.dart';
 import '../../../core/widgets/book_cover.dart';
+import '../../../core/widgets/status_widgets.dart';
 import '../../library/views/book_actions.dart';
 import '../../library/views/book_tiles.dart';
 
-/// Detalle del libro con fondo tomado del color de la portada.
+/// Ficha completa del libro.
 class BookDetailScreen extends StatefulWidget {
   const BookDetailScreen({super.key, required this.bookId});
 
@@ -18,26 +20,9 @@ class BookDetailScreen extends StatefulWidget {
 }
 
 class _BookDetailScreenState extends State<BookDetailScreen> {
-  static const _fallbackColor = Color(0xFF2C4A6E);
-
-  Color? _coverColor;
-  String? _colorFor;
   bool _expanded = false;
 
-  Future<void> _loadColor(String? url) async {
-    if (url == null || url.isEmpty || url == _colorFor) return;
-    _colorFor = url;
-    try {
-      final scheme = await ColorScheme.fromImageProvider(
-        provider: NetworkImage(url),
-      );
-      if (mounted) setState(() => _coverColor = scheme.primary);
-    } catch (_) {
-      // Sin color: se queda el azul por defecto.
-    }
-  }
-
-  Future<void> _onAction(Book book, BookAction action) async {
+  Future<void> _act(Book book, BookAction action) async {
     final deleted = await handleBookAction(context, book, action);
     if (deleted && mounted) Navigator.of(context).pop();
   }
@@ -45,7 +30,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final library = AppScope.of(context).library;
-
     return ListenableBuilder(
       listenable: library,
       builder: (context, _) {
@@ -56,41 +40,197 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             body: const Center(child: Text('Este libro ya no está en tu biblioteca.')),
           );
         }
-        _loadColor(book.coverUrl);
-
-        final base = _coverColor ?? _fallbackColor;
-        final top = Color.lerp(base, Colors.black, 0.15)!;
-        final bottom = Color.lerp(base, Colors.black, 0.80)!;
+        final read = book.status == ReadingStatus.read;
+        final details = [
+          if (book.publisher != null) book.publisher!,
+          if (book.year != null) book.year!,
+          if (book.pageCount != null) '${book.pageCount} páginas',
+        ].join(' · ');
+        final description = book.description;
+        final longDescription = (description?.length ?? 0) > 280;
 
         return Scaffold(
-          backgroundColor: bottom,
           appBar: AppBar(
-            backgroundColor: top,
-            foregroundColor: Colors.white,
-            title: const Text('Detalle del libro'),
+            title: const Text('Detalle'),
             actions: [
-              BookActionsMenu(
-                color: Colors.white,
-                onAction: (a) => _onAction(book, a),
+              IconButton(
+                tooltip: 'Estoy leyéndolo',
+                icon: const Icon(Icons.auto_stories_outlined),
+                onPressed: () async {
+                  final progress = await pickProgress(context, book.progress);
+                  if (progress != null) {
+                    await library.setStatus(book, ReadingStatus.reading, progress: progress);
+                  }
+                },
               ),
+              IconButton(
+                tooltip: book.bookmarked ? 'Quitar marcador' : 'Marcar',
+                icon: Icon(book.bookmarked ? Icons.bookmark : Icons.bookmark_border),
+                onPressed: () => library.toggleBookmark(book),
+              ),
+              BookActionsMenu(color: AppColors.ink, onAction: (a) => _act(book, a)),
             ],
           ),
-          body: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [top, bottom],
-                stops: const [0, 0.75],
-              ),
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
-                  children: _content(book, library.toggleBookmark),
-                ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  Container(
+                    height: 260,
+                    color: AppColors.sandDeep,
+                    alignment: Alignment.center,
+                    child: BookCover(book: book, width: 144, height: 216, radius: 4, shadow: true),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+                    child: Column(
+                      children: [
+                        Text(book.title.isEmpty ? '(Sin título)' : book.title,
+                            textAlign: TextAlign.center,
+                            style: AppTheme.serif(26, weight: FontWeight.w600)),
+                        if (book.authors.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(book.authorsLabel,
+                                textAlign: TextAlign.center,
+                                style: AppTheme.serif(18, color: AppColors.inkSoft)),
+                          ),
+                        if (details.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(details,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                          ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            StatusChip(
+                              book: book,
+                              onTap: () async {
+                                final updated = await pickStatus(context, book);
+                                if (updated != null) await library.update(updated);
+                              },
+                            ),
+                            _Tag(book.collection),
+                            _Tag('${book.copies} ${book.copies == 1 ? 'ejemplar' : 'ejemplares'}'),
+                            for (final t in book.tags) _Tag(t),
+                          ],
+                        ),
+                        if (book.status == ReadingStatus.reading) ...[
+                          const SizedBox(height: 14),
+                          Row(children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: LinearProgressIndicator(
+                                  value: book.progress / 100,
+                                  minHeight: 6,
+                                  color: AppColors.accent,
+                                  backgroundColor: const Color(0xFFEDE4D8),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text('${book.progress} %', style: const TextStyle(fontSize: 13)),
+                          ]),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (description != null && description.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 24, 22, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Descripción',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 200),
+                            alignment: Alignment.topCenter,
+                            child: Text(
+                              description,
+                              maxLines: _expanded || !longDescription ? null : 5,
+                              overflow: _expanded || !longDescription
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF3D352F)),
+                            ),
+                          ),
+                          if (longDescription)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.accentText,
+                                padding: EdgeInsets.zero,
+                              ),
+                              onPressed: () => setState(() => _expanded = !_expanded),
+                              child: Text(_expanded ? 'Ver menos' : 'Ver más'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(22, 18, 22, 0),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.panel,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Información de compra',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 10),
+                        _PurchaseGrid(book: book),
+                      ],
+                    ),
+                  ),
+                  if (book.notes != null && book.notes!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Notas', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          Text(book.notes!, style: const TextStyle(height: 1.45)),
+                        ],
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+                    child: Row(children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: AppTheme.outlined(),
+                          onPressed: () => library.setStatus(
+                            book,
+                            read ? ReadingStatus.pending : ReadingStatus.read,
+                          ),
+                          icon: Icon(read ? Icons.undo : Icons.check, size: 18),
+                          label: Text(read ? 'Marcar pendiente' : 'Marcar como leído'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: AppTheme.outlined(),
+                          onPressed: () => _act(book, BookAction.edit),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('Editar datos'),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ],
               ),
             ),
           ),
@@ -98,253 +238,62 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       },
     );
   }
+}
 
-  List<Widget> _content(Book book, Future<void> Function(Book) toggleBookmark) {
-    const white70 = TextStyle(color: Colors.white70, fontSize: 14);
+class _Tag extends StatelessWidget {
+  const _Tag(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: AppColors.sand, borderRadius: BorderRadius.circular(15)),
+        child: Text(text, style: const TextStyle(fontSize: 12.5)),
+      );
+}
+
+class _PurchaseGrid extends StatelessWidget {
+  const _PurchaseGrid({required this.book});
+  final Book book;
+
+  @override
+  Widget build(BuildContext context) {
     final p = book.purchase;
-    final description = book.description;
-    final longDescription = (description?.length ?? 0) > 320;
-
-    return [
-      Center(
-        child: SizedBox(
-          width: 210,
-          height: 315,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: BookCover(book: book, radius: 8, shadow: true),
-              ),
-              Positioned(
-                left: 10,
-                bottom: 10,
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => toggleBookmark(book),
-                    child: Padding(
-                      padding: const EdgeInsets.all(7),
-                      child: Icon(
-                        book.bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 28),
-      Text(
-        book.title.isEmpty ? '(Sin título)' : book.title,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          height: 1.25,
-        ),
-      ),
-      if (book.authors.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        Text(
-          book.authors.length > 1 ? 'Autores' : 'Autor',
-          textAlign: TextAlign.center,
-          style: white70,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          book.authorsLabel,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 18),
-        ),
-      ],
-      _GlassCard(
-        child: Column(
-          children: [
-            Text(
-              ['Libro', if (book.pageCount != null) '${book.pageCount} páginas']
-                  .join('  ·  '),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(child: _Identifier(label: 'ISBN 13', value: book.isbn13)),
-                  const VerticalDivider(color: Colors.white24, width: 24),
-                  Expanded(child: _Identifier(label: 'ISBN 10', value: book.isbn10)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      _GlassCard(
-        title: 'Información',
-        child: Column(
-          children: [
-            _InfoRow('Editorial', book.publisher),
-            _InfoRow('Publicado', book.publishedDate),
-            _InfoRow('Copias', '${book.copies}'),
-            _InfoRow('Colección', book.collection),
-            if (book.tags.isNotEmpty) _InfoRow('Etiquetas', book.tags.join(', ')),
-            _InfoRow('Añadido', formatIsoDate(book.addedAt)),
-          ],
-        ),
-      ),
-      if (p != null && !p.isEmpty)
-        _GlassCard(
-          title: 'Compra',
-          child: Column(
-            children: [
-              _InfoRow('Tienda', p.store),
-              _InfoRow('Factura', p.invoiceNumber),
-              _InfoRow('Fecha', p.date == null ? null : formatDate(p.date!)),
-              _InfoRow('Precio', p.price == null ? null : formatMoney(p.price!)),
-            ],
-          ),
-        ),
-      if (description != null && description.isNotEmpty)
-        _GlassCard(
-          title: 'Descripción',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                alignment: Alignment.topCenter,
-                child: Text(
-                  description,
-                  maxLines: _expanded || !longDescription ? null : 7,
-                  overflow: _expanded || !longDescription
-                      ? TextOverflow.visible
-                      : TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-              if (longDescription)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    padding: EdgeInsets.zero,
-                  ),
-                  onPressed: () => setState(() => _expanded = !_expanded),
-                  child: Text(_expanded ? 'Mostrar menos' : 'Mostrar más'),
-                ),
-            ],
-          ),
-        ),
-      if (book.notes != null && book.notes!.isNotEmpty)
-        _GlassCard(
-          title: 'Notas',
-          child: Text(
-            book.notes!,
-            style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.4),
-          ),
-        ),
+    final items = <(String, String)>[
+      if (p?.store != null) ('Tienda', p!.store!),
+      if (p?.invoiceNumber != null) ('Factura', p!.invoiceNumber!),
+      if (p?.date != null) ('Fecha', formatDate(p!.date!)),
+      if (p?.price != null) ('Precio', formatMoney(p!.price!)),
+      if (book.isbn13 != null) ('ISBN', book.isbn13!),
+      if (book.isbn10 != null) ('ISBN 10', book.isbn10!),
     ];
-  }
-}
-
-class _GlassCard extends StatelessWidget {
-  const _GlassCard({this.title, required this.child});
-
-  final String? title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 20),
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null) ...[
-            Text(
-              title!,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const Divider(color: Colors.white24, height: 28),
-          ],
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _Identifier extends StatelessWidget {
-  const _Identifier({required this.label, required this.value});
-
-  final String label;
-  final String? value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-        const SizedBox(height: 6),
-        SelectableText(
-          value ?? '—',
-          style: const TextStyle(color: Colors.white, fontSize: 17),
-        ),
-      ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.value);
-
-  final String label;
-  final String? value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
+    if (p == null || p.isEmpty) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              '$label:',
-              style: const TextStyle(color: Colors.white70, fontSize: 15),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              (value == null || value!.isEmpty) ? '—' : value!,
-              style: const TextStyle(color: Colors.white, fontSize: 15),
-            ),
-          ),
+          const Text('Sin datos de compra. Agrégalos con "Editar datos".',
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          if (book.isbn13 != null) ...[
+            const SizedBox(height: 8),
+            SelectableText('ISBN: ${book.isbn13}', style: const TextStyle(fontSize: 13)),
+          ],
         ],
-      ),
+      );
+    }
+    return Wrap(
+      runSpacing: 8,
+      children: [
+        for (final (label, value) in items)
+          FractionallySizedBox(
+            widthFactor: label.startsWith('ISBN') ? 1 : .5,
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '$label: ', style: const TextStyle(color: AppColors.muted)),
+              TextSpan(text: value),
+            ]), style: const TextStyle(fontSize: 13.5)),
+          ),
+      ],
     );
   }
 }

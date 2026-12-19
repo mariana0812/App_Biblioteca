@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../../domain/models/book.dart';
 
@@ -44,10 +45,10 @@ class BookCover extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         boxShadow: shadow
             ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  blurRadius: 28,
-                  offset: const Offset(0, 14),
+                const BoxShadow(
+                  color: Color(0x33281A0A),
+                  blurRadius: 16,
+                  offset: Offset(0, 8),
                 ),
               ]
             : null,
@@ -65,38 +66,49 @@ class _Placeholder extends StatelessWidget {
 
   final String title;
 
+  static const _palette = [
+    (Color(0xFF1F2D45), Color(0xFFF4E9D8), Color(0xFFD9774B)),
+    (Color(0xFFEFE4CF), Color(0xFF3A2E22), Color(0xFF7A5A2E)),
+    (Color(0xFF2E2B29), Color(0xFFEFE6D8), Color(0xFFB9512F)),
+    (Color(0xFFE9DFC9), Color(0xFF8E2F1E), Color(0xFFB9512F)),
+    (Color(0xFF3E4A33), Color(0xFFF1EADF), Color(0xFFC9B26B)),
+    (Color(0xFFF4EBD9), Color(0xFF2B2420), Color(0xFFE8B83A)),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final hue = (title.hashCode % 360).abs().toDouble();
-    final c1 = HSLColor.fromAHSL(1, hue, 0.35, 0.45).toColor();
-    final c2 = HSLColor.fromAHSL(1, (hue + 40) % 360, 0.40, 0.28).toColor();
+    final (bg, fg, accent) = _palette[title.hashCode.abs() % _palette.length];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final small = constraints.maxWidth < 80;
+        final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 100.0;
+        final small = w < 60;
         return Container(
           width: double.infinity,
           height: double.infinity,
-          padding: EdgeInsets.all(small ? 4 : 10),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c1, c2],
-            ),
-          ),
-          alignment: Alignment.center,
+          color: bg,
+          padding: EdgeInsets.fromLTRB(w * .08, w * .14, w * .08, w * .08),
           child: small || title.isEmpty
-              ? const Icon(Icons.menu_book, color: Colors.white70)
-              : Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
+              ? Icon(Icons.menu_book_outlined, color: fg.withValues(alpha: .8))
+              : Column(
+                  children: [
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.playfairDisplay(
+                        color: fg,
+                        fontSize: (w * .13).clamp(9.0, 26.0),
+                        height: 1.1,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      width: w * .28,
+                      height: w * .28,
+                      decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                    ),
+                  ],
                 ),
         );
       },

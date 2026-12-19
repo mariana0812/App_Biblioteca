@@ -6,7 +6,9 @@ import '../../../../domain/models/book.dart';
 import '../../../../domain/text_utils.dart';
 import '../../../core/format.dart';
 import '../../../core/widgets/book_cover.dart';
+import '../../../core/theme.dart';
 import '../../../core/widgets/collection_field.dart';
+import '../../../core/widgets/status_widgets.dart';
 
 /// Formulario para revisar un libro antes de agregarlo, o para editarlo.
 /// Devuelve `true` al cerrar si se guardó.
@@ -47,6 +49,8 @@ class _BookEditScreenState extends State<BookEditScreen> {
   );
 
   bool _saving = false;
+  late ReadingStatus _status = _b.status;
+  late double _progress = _b.progress.toDouble();
 
   List<TextEditingController> get _all => [
         _title, _authors, _isbn13, _isbn10, _publisher, _published, _pages,
@@ -92,6 +96,15 @@ class _BookEditScreenState extends State<BookEditScreen> {
       copies: int.tryParse(_copies.text.trim()) ?? 1,
       addedAt: _b.addedAt,
       bookmarked: _b.bookmarked,
+      status: _status,
+      progress: _status == ReadingStatus.read
+          ? 100
+          : _status == ReadingStatus.reading
+              ? _progress.round()
+              : 0,
+      finishedAt: _status == ReadingStatus.read
+          ? (_b.status == ReadingStatus.read ? _b.finishedAt : DateTime.now())
+          : null,
       purchase: purchase.isEmpty ? null : purchase,
       notes: _nullIfEmpty(_notes.text),
     );
@@ -164,7 +177,10 @@ class _BookEditScreenState extends State<BookEditScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: FilledButton.tonal(
+            child: FilledButton(
+              style: AppTheme.filled().copyWith(
+                minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+              ),
               onPressed: _saving ? null : _save,
               child: const Text('Guardar'),
             ),
@@ -245,6 +261,42 @@ class _BookEditScreenState extends State<BookEditScreen> {
                 ),
                 _field(_description, 'Descripción', maxLines: 6),
                 _field(_cover, 'URL de la portada', keyboard: TextInputType.url),
+                _section('Lectura'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final s in ReadingStatus.values)
+                      ChoiceChip(
+                        label: Text(s.label),
+                        selected: _status == s,
+                        showCheckmark: false,
+                        selectedColor: StatusStyle.of(s).bg,
+                        backgroundColor: AppColors.card,
+                        side: const BorderSide(color: AppColors.line),
+                        labelStyle: TextStyle(
+                          color: _status == s ? StatusStyle.of(s).fg : AppColors.inkSoft,
+                          fontWeight: _status == s ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                        onSelected: (_) => setState(() => _status = s),
+                      ),
+                  ],
+                ),
+                if (_status == ReadingStatus.reading)
+                  Row(children: [
+                    Expanded(
+                      child: Slider(
+                        value: _progress,
+                        max: 100,
+                        divisions: 20,
+                        activeColor: AppColors.accent,
+                        label: '${_progress.round()} %',
+                        onChanged: (v) => setState(() => _progress = v),
+                      ),
+                    ),
+                    SizedBox(width: 48, child: Text('${_progress.round()} %')),
+                  ]),
+                const SizedBox(height: 8),
                 _section('Tu ejemplar'),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
@@ -316,6 +368,7 @@ class _BookEditScreenState extends State<BookEditScreen> {
                 ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
+                  style: AppTheme.filled(),
                   onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.check),
                   label: Text(widget.isNew ? 'Agregar a mi biblioteca' : 'Guardar cambios'),
@@ -355,11 +408,7 @@ class _BookEditScreenState extends State<BookEditScreen> {
           minLines: 1,
           keyboardType: maxLines > 1 ? TextInputType.multiline : keyboard,
           validator: validator,
-          decoration: InputDecoration(
-            labelText: label,
-            helperText: helper,
-            border: const OutlineInputBorder(),
-          ),
+          decoration: AppTheme.field(label, helper: helper),
         ),
       );
 }

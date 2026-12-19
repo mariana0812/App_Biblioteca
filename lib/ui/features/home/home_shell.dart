@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme.dart';
 import '../library/views/library_screen.dart';
 import '../settings/views/settings_screen.dart';
+import 'desktop_shell.dart';
 
-/// Navegación principal: barra inferior en pantallas angostas (celular) y
-/// barra lateral en pantallas anchas (escritorio).
+/// En ventanas anchas (escritorio) usa el menú lateral; en el celular, la
+/// barra inferior Biblioteca / Añadir / Config.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -13,65 +15,45 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
-
-  void _select(int i) => setState(() => _index = i);
+  int _tab = 0; // 0 = Biblioteca, 1 = Config
 
   @override
   Widget build(BuildContext context) {
-    final body = IndexedStack(
-      index: _index,
-      children: const [LibraryScreen(), SettingsScreen()],
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 840) {
-          return Scaffold(
-            body: Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _index,
-                  onDestinationSelected: _select,
-                  labelType: NavigationRailLabelType.all,
-                  leading: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Icon(
-                      Icons.auto_stories,
-                      size: 32,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  destinations: const [
-                    NavigationRailDestination(
-                      icon: Icon(Icons.local_library_outlined),
-                      selectedIcon: Icon(Icons.local_library),
-                      label: Text('Biblioteca'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.tune),
-                      label: Text('Config'),
-                    ),
-                  ],
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: body),
-              ],
-            ),
-          );
-        }
+        if (constraints.maxWidth >= 1000) return const DesktopShell();
         return Scaffold(
-          body: body,
+          body: IndexedStack(
+            index: _tab,
+            children: const [LibraryScreen(), SettingsScreen()],
+          ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: _select,
+            backgroundColor: AppColors.card,
+            indicatorColor: const Color(0xFFF6E1D8),
+            height: 70,
+            selectedIndex: _tab == 0 ? 0 : 2,
+            onDestinationSelected: (i) {
+              if (i == 1) {
+                openAddBooks(context);
+              } else {
+                setState(() => _tab = i == 0 ? 0 : 1);
+              }
+            },
             destinations: const [
               NavigationDestination(
-                icon: Icon(Icons.local_library_outlined),
-                selectedIcon: Icon(Icons.local_library),
+                icon: Icon(Icons.auto_stories_outlined),
+                selectedIcon: Icon(Icons.auto_stories, color: AppColors.accent),
                 label: 'Biblioteca',
               ),
-              NavigationDestination(icon: Icon(Icons.tune), label: 'Config'),
+              NavigationDestination(
+                icon: Icon(Icons.add_circle_outline),
+                label: 'Añadir',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.tune),
+                selectedIcon: Icon(Icons.tune, color: AppColors.accent),
+                label: 'Config',
+              ),
             ],
           ),
         );

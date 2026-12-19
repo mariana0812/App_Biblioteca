@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app_scope.dart';
+import '../../../core/theme.dart';
 
 /// Entrar o crear cuenta con correo y contraseña.
 class AccountScreen extends StatefulWidget {
@@ -86,14 +87,17 @@ class _AccountScreenState extends State<AccountScreen> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Icon(Icons.cloud_sync_outlined,
-                  size: 64, color: theme.colorScheme.primary),
-              const SizedBox(height: 12),
+              Icon(Icons.auto_stories_outlined,
+                  size: 48, color: theme.colorScheme.primary),
+              const SizedBox(height: 14),
+              Text('Tu biblioteca, en todos tus equipos',
+                  textAlign: TextAlign.center, style: AppTheme.serif(28)),
+              const SizedBox(height: 10),
               Text(
-                'Con una cuenta, tu biblioteca se guarda en la nube y la ves '
-                'igual en el computador y en el celular.',
+                'Entra con tu correo y tus libros se guardan en la nube: '
+                'los ves igual en el computador y en el celular.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge,
+                style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.inkSoft),
               ),
               const SizedBox(height: 24),
               TextField(
@@ -141,8 +145,8 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               FilledButton(
                 onPressed: _busy ? null : () => _run(create: false),
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48)),
+                style: AppTheme.filled().copyWith(
+                    minimumSize: const WidgetStatePropertyAll(Size.fromHeight(50))),
                 child: _busy
                     ? const SizedBox(
                         width: 20,
@@ -154,8 +158,8 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 10),
               OutlinedButton(
                 onPressed: _busy ? null : () => _run(create: true),
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48)),
+                style: AppTheme.outlined().copyWith(
+                    minimumSize: const WidgetStatePropertyAll(Size.fromHeight(50))),
                 child: const Text('Crear cuenta'),
               ),
               const SizedBox(height: 20),

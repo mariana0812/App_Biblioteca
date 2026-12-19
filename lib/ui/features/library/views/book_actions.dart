@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app_scope.dart';
 import '../../../../domain/models/book.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/status_widgets.dart';
 import '../../book_edit/views/book_edit_screen.dart';
 import 'book_tiles.dart';
 
@@ -21,6 +22,10 @@ Future<bool> handleBookAction(
       await Navigator.of(context).push(
         MaterialPageRoute<bool>(builder: (_) => BookEditScreen(book: book)),
       );
+      return false;
+    case BookAction.status:
+      final updated = await pickStatus(context, book);
+      if (updated != null) await library.update(updated);
       return false;
     case BookAction.addCopy:
       await library.addCopy(book);

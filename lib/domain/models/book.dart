@@ -30,6 +30,22 @@ class Purchase {
       );
 }
 
+/// En qué va la lectura del libro. `wishlist` = todavía no lo tienes.
+enum ReadingStatus {
+  pending('Pendiente'),
+  reading('Leyendo'),
+  read('Leído'),
+  wishlist('Lista de deseos');
+
+  const ReadingStatus(this.label);
+  final String label;
+
+  static ReadingStatus parse(String? name) => values.firstWhere(
+        (v) => v.name == name,
+        orElse: () => ReadingStatus.pending,
+      );
+}
+
 /// Un libro de la biblioteca. Si `id` está vacío es un borrador que aún
 /// no se ha guardado.
 class Book {
@@ -53,6 +69,9 @@ class Book {
     this.bookmarked = false,
     this.purchase,
     this.notes,
+    this.status = ReadingStatus.pending,
+    this.progress = 0,
+    this.finishedAt,
   }) : updatedAt = updatedAt ?? addedAt;
 
   static const defaultCollection = 'Varios';
@@ -82,6 +101,20 @@ class Book {
   final bool bookmarked;
   final Purchase? purchase;
   final String? notes;
+  final ReadingStatus status;
+
+  /// Porcentaje leído (0–100), útil mientras está en "Leyendo".
+  final int progress;
+
+  /// Cuándo lo terminaste de leer.
+  final DateTime? finishedAt;
+
+  bool get owned => status != ReadingStatus.wishlist;
+
+  /// "Leyendo · 34%", "Pendiente"…
+  String get statusLabel => status == ReadingStatus.reading && progress > 0
+      ? '${status.label} · $progress%'
+      : status.label;
 
   String get authorsLabel => authors.join(', ');
 
@@ -109,6 +142,9 @@ class Book {
     bool? bookmarked,
     Purchase? purchase,
     String? notes,
+    ReadingStatus? status,
+    int? progress,
+    DateTime? finishedAt,
   }) =>
       Book(
         id: id ?? this.id,
@@ -130,6 +166,20 @@ class Book {
         bookmarked: bookmarked ?? this.bookmarked,
         purchase: purchase ?? this.purchase,
         notes: notes ?? this.notes,
+        status: status ?? this.status,
+        progress: progress ?? this.progress,
+        finishedAt: finishedAt ?? this.finishedAt,
+      );
+
+  /// Cambia el estado de lectura y guarda cuándo se terminó.
+  Book withStatus(ReadingStatus newStatus, {int? progress}) => copyWith(
+        status: newStatus,
+        progress: newStatus == ReadingStatus.read
+            ? 100
+            : (progress ?? (newStatus == ReadingStatus.reading ? this.progress : 0)),
+        finishedAt: newStatus == ReadingStatus.read && status != ReadingStatus.read
+            ? DateTime.now()
+            : null,
       );
 
   Map<String, dynamic> toJson() => {
@@ -153,6 +203,9 @@ class Book {
         if (purchase != null && !purchase!.isEmpty)
           'purchase': purchase!.toJson(),
         if (notes != null) 'notes': notes,
+        'status': status.name,
+        if (progress > 0) 'progress': progress,
+        if (finishedAt != null) 'finishedAt': finishedAt!.toIso8601String(),
       };
 
   factory Book.fromJson(Map<String, dynamic> j) => Book(
@@ -179,6 +232,9 @@ class Book {
             : Purchase.fromJson(
                 Map<String, dynamic>.from(j['purchase'] as Map)),
         notes: j['notes'] as String?,
+        status: ReadingStatus.parse(j['status'] as String?),
+        progress: ((j['progress'] as num?)?.toInt() ?? 0).clamp(0, 100),
+        finishedAt: DateTime.tryParse((j['finishedAt'] as String?) ?? ''),
       );
 
   static List<String> _stringList(Object? value) =>

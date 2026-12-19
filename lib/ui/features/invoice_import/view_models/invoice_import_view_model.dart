@@ -48,6 +48,11 @@ class InvoiceImportViewModel extends ChangeNotifier {
   int get lookedUp => items.where((i) => i.status != LookupStatus.pending).length;
   int get selectedCount => items.where((i) => i.selected).length;
 
+  /// Lo pagado por los libros marcados.
+  double get selectedTotal => items
+      .where((i) => i.selected)
+      .fold(0.0, (sum, i) => sum + (i.source.unitPrice ?? 0) * i.source.quantity);
+
   @override
   void dispose() {
     _disposed = true;
