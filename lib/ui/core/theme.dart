@@ -39,14 +39,11 @@ abstract final class AppTheme {
       primary: AppColors.accent,
       surface: AppColors.cream,
     );
-    final textTheme = GoogleFonts.interTextTheme(
-      ThemeData(useMaterial3: true).textTheme,
-    ).apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.cream,
-      textTheme: textTheme,
+      fontFamily: GoogleFonts.inter().fontFamily,
       dividerColor: AppColors.line,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.cream,
