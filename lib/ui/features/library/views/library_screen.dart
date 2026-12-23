@@ -11,6 +11,7 @@ import '../../book_detail/views/book_detail_screen.dart';
 import '../view_models/library_view_model.dart';
 import 'book_actions.dart';
 import 'book_tiles.dart';
+import 'search_box.dart';
 
 void openBook(BuildContext context, Book book) {
   Navigator.of(context).push(
@@ -33,14 +34,6 @@ class LibraryScreen extends StatefulWidget {
 }
 
 class _LibraryScreenState extends State<LibraryScreen> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final vm = AppScope.of(context).library;
@@ -73,11 +66,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                      child: TextField(
-                        controller: _search,
-                        onChanged: vm.setQuery,
-                        decoration: AppTheme.searchField('Buscar título, autor, colección…'),
-                      ),
+                      child: SearchBox(vm: vm, hint: 'Buscar título, autor, colección…'),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),

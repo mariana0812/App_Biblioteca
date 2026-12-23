@@ -37,6 +37,10 @@ jobs:
           cache: true
       - name: Generar carpeta de Windows
         run: flutter create --org com.mari --project-name gestor_libros --platforms=windows .
+      - name: Ícono de la app
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
       - name: Título de la ventana
         shell: pwsh
         run: |
@@ -77,6 +81,10 @@ jobs:
           cache: true
       - name: Generar carpeta de Android
         run: flutter create --org com.mari --project-name gestor_libros --platforms=android .
+      - name: Ícono de la app
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
       - name: Permisos y nombre de la app
         run: |
           m=android/app/src/main/AndroidManifest.xml

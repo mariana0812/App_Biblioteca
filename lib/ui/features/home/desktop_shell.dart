@@ -15,6 +15,7 @@ import '../library/views/book_actions.dart';
 import '../library/views/book_tiles.dart';
 import '../library/views/library_screen.dart';
 import '../library/views/reading_progress_card.dart';
+import '../library/views/search_box.dart';
 import '../settings/views/settings_screen.dart';
 import '../settings/views/stats_screen.dart';
 
@@ -47,6 +48,7 @@ class _DesktopShellState extends State<DesktopShell> {
               section: _section,
               onLibrary: (view, status) {
                 _go(_Section.library);
+                vm.clearQuery();
                 if (view == LibraryView.books) {
                   vm.setStatusFilter(status);
                 } else {
@@ -104,7 +106,10 @@ class _Sidebar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 26, 16, 0),
             child: Row(children: [
-              const Icon(Icons.auto_stories_outlined, color: AppColors.accent, size: 28),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.asset('assets/icon/icono.png', width: 30, height: 30),
+              ),
               const SizedBox(width: 10),
               Text('Biblioteca', style: AppTheme.serif(24)),
             ]),
@@ -332,13 +337,6 @@ class _DesktopLibrary extends StatefulWidget {
 }
 
 class _DesktopLibraryState extends State<_DesktopLibrary> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
 
   String _heading(LibraryViewModel vm) => switch (vm.view) {
         LibraryView.collections => 'Colecciones',
@@ -393,11 +391,7 @@ class _DesktopLibraryState extends State<_DesktopLibrary> {
                     Row(children: [
                       SizedBox(
                         width: 440,
-                        child: TextField(
-                          controller: _search,
-                          onChanged: vm.setQuery,
-                          decoration: AppTheme.searchField('Buscar por título, autor, colección o ISBN…'),
-                        ),
+                        child: SearchBox(vm: vm, hint: 'Buscar por título, autor, colección o ISBN…'),
                       ),
                       const Spacer(),
                       GridListToggle(vm: vm),

@@ -175,6 +175,13 @@ class LibraryViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Borra la búsqueda para volver a ver todos los libros.
+  void clearQuery() {
+    if (_query.isEmpty) return;
+    _query = '';
+    notifyListeners();
+  }
+
   void selectCollection(String? name) {
     _collection = name;
     _view = LibraryView.books;
