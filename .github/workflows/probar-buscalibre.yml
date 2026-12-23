@@ -16,6 +16,7 @@ jobs:
       - name: Descargar página
         run: |
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+          curl -sS -D - -o /dev/null -A "$UA" "https://www.buscalibre.com.co/libro-el-espejismo-de-dios/9789584260079/p/48938412" | head -30
           curl -sSL -A "$UA" -H 'Accept-Language: es-CO,es;q=0.9' \
             -o busqueda.html -w 'final=%{url_effective} code=%{http_code}\n' \
             "https://www.buscalibre.com.co/libros/search?q=${{ inputs.isbn }}"
