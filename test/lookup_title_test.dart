@@ -17,4 +17,10 @@ void main() {
     expect(BookLookupRepository.sameTitle('Maus', 'Mausoleo de Halicarnaso'), isFalse);
     expect(BookLookupRepository.sameTitle('El principito', 'Richard Dawkins'), isFalse);
   });
+
+  test('tidyWikipedia quita la nota inicial y los asteriscos', () {
+    final t = BookLookupRepository.tidyWikipedia(
+        'Para el documental, véase The Root of All Evil?\n*El espejismo de Dios* es un ensayo de Richard Dawkins.');
+    expect(t, 'El espejismo de Dios es un ensayo de Richard Dawkins.');
+  });
 }

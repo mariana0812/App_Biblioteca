@@ -117,6 +117,7 @@ class BookLookupRepository {
         final extra = await step(current);
         if (extra == null) continue;
         current = current.copyWith(
+          authors: current.authors.isEmpty && extra.authors.isNotEmpty ? extra.authors : null,
           description: current.description ?? extra.description,
           coverUrl: _hasRealCover(current) ? null : extra.coverUrl,
         );
@@ -203,16 +204,23 @@ class BookLookupRepository {
     for (final p in pages) {
       final pageTitle = p['title'] as String? ?? '';
       if (!sameTitle(title, pageTitle)) continue;
-      final extract = cleanText(p['extract'] as String?);
+      final extract = tidyWikipedia(p['extract'] as String?);
       if (extract == null || extract.length < 60) continue;
-      final about = foldForSearch('${p['description'] ?? ''} $extract');
-      final mentionsAuthor = author.isNotEmpty && about.contains(_lastName(author));
-      final isBook = _bookWords.any(about.contains);
-      if (!(mentionsAuthor || (author.isEmpty && isBook))) continue;
+      final shortDesc = (p['description'] as String?)?.trim() ?? '';
+      final about = foldForSearch('$shortDesc $extract');
+      final firstSentence = foldForSearch(extract.split('. ').first);
+      final isBook = _bookWords.any(foldForSearch(shortDesc.isEmpty ? firstSentence : shortDesc).contains);
+      final ok = author.isNotEmpty ? about.contains(_lastName(author)) : isBook;
+      if (!ok) continue;
+      // "libro de Richard Dawkins" -> autor, si el libro no tenía.
+      final m = RegExp(r'^(?:libro|novela|ensayo|obra|cuento|poemario|historieta)\s+(?:\w+\s+)?de\s+(.+)$',
+              caseSensitive: false)
+          .firstMatch(shortDesc);
       final image = (p['original'] as Map?)?['source'] as String?;
       return Book(
         id: '',
         title: pageTitle,
+        authors: author.isEmpty && m != null ? [m.group(1)!.trim()] : const [],
         description: '$extract\n\n(Fuente: Wikipedia)',
         coverUrl: image,
         addedAt: DateTime.now(),
@@ -220,6 +228,29 @@ class BookLookupRepository {
     }
     return null;
   }
+
+  /// Quita de la introducción de Wikipedia las notas del principio
+  /// ("Para el documental, véase…") y los asteriscos de énfasis.
+  static String? tidyWikipedia(String? text) {
+    final t = cleanText(text);
+    if (t == null) return null;
+    final lines = t.split('\n').map((l) => l.trim()).toList();
+    while (lines.isNotEmpty) {
+      final l = foldForSearch(lines.first);
+      final hatnote = lines.first.isEmpty ||
+          (lines.first.length < 160 &&
+              (l.contains('vease') || l.startsWith('para otros usos') || l.startsWith('no debe confundirse')));
+      if (!hatnote) break;
+      lines.removeAt(0);
+    }
+    final out = lines
+        .join('\n')
+        .replaceAllMapped(RegExp(r'\*{1,2}([^*\n]+)\*{1,2}'), (m) => m.group(1)!)
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim();
+    return out.isEmpty ? null : out;
+  }
+
 
   /// Llena los campos vacíos de [a] con los de [b].
   Book _fill(Book a, Book b) => a.copyWith(
