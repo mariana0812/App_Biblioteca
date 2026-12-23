@@ -1,0 +1,9 @@
+# Ícono para Windows (lo usa GitHub Actions)
+flutter_launcher_icons:
+  image_path: assets/icon/icono.png
+  android: false
+  ios: false
+  windows:
+    generate: true
+    image_path: assets/icon/icono.png
+    icon_size: 256

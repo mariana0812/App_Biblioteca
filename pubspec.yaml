@@ -27,18 +27,6 @@ dev_dependencies:
   flutter_lints: any
   flutter_launcher_icons: any
 
-# Ícono de la app (lo genera GitHub Actions con flutter_launcher_icons)
-flutter_launcher_icons:
-  image_path: assets/icon/icono.png
-  android: true
-  ios: false
-  min_sdk_android: 21
-  adaptive_icon_background: "#B9512F"
-  adaptive_icon_foreground: assets/icon/icono_frente.png
-  windows:
-    generate: true
-    image_path: assets/icon/icono.png
-    icon_size: 256
 
 flutter:
   uses-material-design: true

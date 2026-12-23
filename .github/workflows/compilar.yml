@@ -40,7 +40,7 @@ jobs:
       - name: Ícono de la app
         run: |
           flutter pub get
-          dart run flutter_launcher_icons
+          dart run flutter_launcher_icons -f iconos_windows.yaml
       - name: Título de la ventana
         shell: pwsh
         run: |
@@ -84,7 +84,7 @@ jobs:
       - name: Ícono de la app
         run: |
           flutter pub get
-          dart run flutter_launcher_icons
+          dart run flutter_launcher_icons -f iconos_android.yaml
       - name: Permisos y nombre de la app
         run: |
           m=android/app/src/main/AndroidManifest.xml
