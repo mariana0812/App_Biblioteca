@@ -171,15 +171,32 @@ class LibraryViewModel extends ChangeNotifier {
       update(book.withStatus(status, progress: progress));
 
   void setQuery(String value) {
+    final hadText = _query.trim().isNotEmpty;
     _query = value;
+    if (value.trim().isEmpty) {
+      // Al borrar la búsqueda (con la X, Esc o borrando el texto)
+      // se vuelve a la biblioteca normal, con todos los libros.
+      if (hadText) _resetFilters();
+    } else {
+      // Los resultados siempre se ven en la lista de libros.
+      _view = LibraryView.books;
+    }
     notifyListeners();
   }
 
-  /// Borra la búsqueda para volver a ver todos los libros.
+  /// Borra la búsqueda y los filtros para volver a ver todos los libros.
   void clearQuery() {
     if (_query.isEmpty) return;
     _query = '';
+    _resetFilters();
     notifyListeners();
+  }
+
+  void _resetFilters() {
+    _collection = null;
+    _tag = null;
+    _status = null;
+    _view = LibraryView.books;
   }
 
   void selectCollection(String? name) {
