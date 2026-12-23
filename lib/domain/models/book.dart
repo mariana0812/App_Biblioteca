@@ -72,6 +72,7 @@ class Book {
     this.status = ReadingStatus.pending,
     this.progress = 0,
     this.finishedAt,
+    this.rating,
   }) : updatedAt = updatedAt ?? addedAt;
 
   static const defaultCollection = 'Varios';
@@ -200,7 +201,7 @@ class Book {
         status: status,
         progress: progress,
         finishedAt: finishedAt,
-        rating: stars == null ? null : stars.clamp(1, 5),
+        rating: stars?.clamp(1, 5),
       );
 
   /// Cambia el estado de lectura y guarda cuándo se terminó.
