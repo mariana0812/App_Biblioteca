@@ -18,6 +18,8 @@ dependencies:
   html_unescape: ^2.0.0
   mobile_scanner: ^7.5.0
   google_fonts: any
+  image_picker: any
+  url_launcher: any
 
 dev_dependencies:
   flutter_test:

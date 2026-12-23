@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app_scope.dart';
 import '../../../../domain/models/book.dart';
+import '../../../core/cover_picker.dart';
 import '../../../core/format.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/book_cover.dart';
@@ -21,6 +22,26 @@ class BookDetailScreen extends StatefulWidget {
 
 class _BookDetailScreenState extends State<BookDetailScreen> {
   bool _expanded = false;
+  bool _searching = false;
+
+  Future<void> _findMissing(Book book) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _searching = true);
+    try {
+      final after = await scope.lookup.completeMissing(book);
+      final current = scope.library.byId(book.id);
+      if (current != null) await scope.library.update(after);
+      if (after.description == null) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('No encontré descripción en línea. Prueba "Ver en Buscalibre" y pégala en Editar datos.'),
+        ));
+      }
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('No pude conectarme para buscar datos.')));
+    }
+    if (mounted) setState(() => _searching = false);
+  }
 
   Future<void> _act(Book book, BookAction action) async {
     final deleted = await handleBookAction(context, book, action);
@@ -143,6 +164,42 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       ],
                     ),
                   ),
+                  if (description == null || description.isEmpty)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.line),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Este libro aún no tiene descripción.',
+                              style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+                          const SizedBox(height: 10),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            OutlinedButton.icon(
+                              style: AppTheme.outlined(),
+                              onPressed: _searching ? null : () => _findMissing(book),
+                              icon: _searching
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.auto_fix_high, size: 18),
+                              label: const Text('Buscar datos que faltan'),
+                            ),
+                            OutlinedButton.icon(
+                              style: AppTheme.outlined(),
+                              onPressed: () => openInBuscalibre(context, book),
+                              icon: const Icon(Icons.open_in_new, size: 18),
+                              label: const Text('Ver en Buscalibre'),
+                            ),
+                          ]),
+                        ],
+                      ),
+                    ),
                   if (description != null && description.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(22, 24, 22, 0),
@@ -248,9 +305,9 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         height: 30,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
         decoration: BoxDecoration(color: AppColors.sand, borderRadius: BorderRadius.circular(15)),
-        child: Text(text, style: const TextStyle(fontSize: 12.5)),
+        // widthFactor 1: la etiqueta mide lo que su texto, no todo el ancho.
+        child: Center(widthFactor: 1, child: Text(text, style: const TextStyle(fontSize: 12.5))),
       );
 }
 

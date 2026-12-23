@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -27,7 +29,15 @@ class BookCover extends StatelessWidget {
     final placeholder = _Placeholder(title: book.title);
     final image = (url == null || url.isEmpty)
         ? placeholder
-        : Image.network(
+        : !url.startsWith('http')
+            ? Image.file(
+                File(url),
+                fit: BoxFit.cover,
+                width: width,
+                height: height,
+                errorBuilder: (context, error, stack) => placeholder,
+              )
+            : Image.network(
             url,
             fit: BoxFit.cover,
             width: width,

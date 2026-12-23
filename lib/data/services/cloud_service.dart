@@ -228,6 +228,47 @@ class CloudService {
     if (res.statusCode >= 300) throw _error(res);
   }
 
+  /// Sube una portada al espacio "covers" de Supabase Storage y devuelve su
+  /// enlace público. Cada subida usa un nombre nuevo (no reemplaza archivos).
+  Future<String> uploadCover(
+    CloudSession s,
+    String fileName,
+    List<int> bytes,
+    String contentType,
+  ) async {
+    final path = '${s.userId}/$fileName';
+    final request = http.Request('POST', Uri.parse('$url/storage/v1/object/covers/$path'))
+      ..headers.addAll({
+        'apikey': key,
+        'Authorization': 'Bearer ${s.accessToken}',
+        'Content-Type': contentType,
+      })
+      ..bodyBytes = bytes;
+    http.Response res;
+    try {
+      final streamed = await _client.send(request).timeout(const Duration(seconds: 60));
+      res = await http.Response.fromStream(streamed);
+    } catch (_) {
+      throw CloudException('No se pudo subir la imagen. Revisa tu conexión.');
+    }
+    if (res.body.contains('Bucket not found')) {
+      throw CloudException(
+        'Falta crear el espacio "covers" en Supabase (Storage).',
+        status: res.statusCode,
+        code: 'bucket_missing',
+      );
+    }
+    if (res.statusCode == 403 || res.body.contains('row-level security')) {
+      throw CloudException(
+        'Faltan los permisos para subir portadas en Supabase.',
+        status: res.statusCode,
+        code: 'storage_policy',
+      );
+    }
+    if (res.statusCode >= 300) throw _error(res);
+    return '$url/storage/v1/object/public/covers/$path';
+  }
+
   Future<List<String>> fetchCollections(CloudSession s) async {
     final res = await _send('GET', '/rest/v1/settings?select=collections',
         token: s.accessToken);

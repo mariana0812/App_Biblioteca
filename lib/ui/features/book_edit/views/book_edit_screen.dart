@@ -6,6 +6,7 @@ import '../../../../domain/models/book.dart';
 import '../../../../domain/text_utils.dart';
 import '../../../core/format.dart';
 import '../../../core/widgets/book_cover.dart';
+import '../../../core/cover_picker.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/collection_field.dart';
 import '../../../core/widgets/status_widgets.dart';
@@ -49,6 +50,7 @@ class _BookEditScreenState extends State<BookEditScreen> {
   );
 
   bool _saving = false;
+  bool _completing = false;
   late ReadingStatus _status = _b.status;
   late double _progress = _b.progress.toDouble();
 
@@ -108,6 +110,48 @@ class _BookEditScreenState extends State<BookEditScreen> {
       purchase: purchase.isEmpty ? null : purchase,
       notes: _nullIfEmpty(_notes.text),
     );
+  }
+
+  Future<void> _changeCover() async {
+    final url = await pickCover(context);
+    if (url != null && mounted) setState(() => _cover.text = url);
+  }
+
+  /// Completa los campos vacíos con lo que encuentre en línea.
+  Future<void> _completeMissing() async {
+    final lookup = AppScope.of(context).lookup;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _completing = true);
+    final filled = <String>[];
+    try {
+      final before = _buildBook();
+      final after = await lookup.completeMissing(before);
+      void put(TextEditingController c, String? value, String label) {
+        if (c.text.trim().isEmpty && value != null && value.trim().isNotEmpty) {
+          c.text = value;
+          filled.add(label);
+        }
+      }
+      put(_authors, after.authors.join(', '), 'autor');
+      put(_publisher, after.publisher, 'editorial');
+      put(_published, after.publishedDate, 'año');
+      put(_pages, after.pageCount?.toString(), 'páginas');
+      put(_description, after.description, 'descripción');
+      put(_isbn10, after.isbn10, 'ISBN 10');
+      if (after.coverUrl != before.coverUrl && after.coverUrl != null) {
+        _cover.text = after.coverUrl!;
+        filled.add('portada');
+      }
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('No pude conectarme para buscar datos.')));
+    }
+    if (!mounted) return;
+    setState(() => _completing = false);
+    messenger.showSnackBar(SnackBar(
+      content: Text(filled.isEmpty
+          ? 'No encontré datos nuevos. Puedes buscarlo en Buscalibre y pegarlos.'
+          : 'Completé: ${filled.join(', ')}.'),
+    ));
   }
 
   Future<void> _save() async {
@@ -198,7 +242,26 @@ class _BookEditScreenState extends State<BookEditScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BookCover(book: widget.book, width: 96, height: 144, radius: 6),
+                    Column(children: [
+                      ListenableBuilder(
+                        listenable: _cover,
+                        builder: (context, _) => BookCover(
+                          book: widget.book.copyWith(
+                            title: _title.text,
+                            coverUrl: _cover.text.trim(),
+                          ),
+                          width: 96,
+                          height: 144,
+                          radius: 4,
+                          shadow: true,
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: AppColors.accentText),
+                        onPressed: _changeCover,
+                        child: const Text('Cambiar portada'),
+                      ),
+                    ]),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
@@ -221,6 +284,23 @@ class _BookEditScreenState extends State<BookEditScreen> {
                     ),
                   ],
                 ),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(
+                    style: AppTheme.outlined(),
+                    onPressed: _completing ? null : _completeMissing,
+                    icon: _completing
+                        ? const SizedBox(
+                            width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_fix_high, size: 18),
+                    label: const Text('Buscar datos que faltan'),
+                  ),
+                  OutlinedButton.icon(
+                    style: AppTheme.outlined(),
+                    onPressed: () => openInBuscalibre(context, _buildBook()),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: const Text('Ver en Buscalibre'),
+                  ),
+                ]),
                 _section('Datos del libro'),
                 Row(
                   children: [

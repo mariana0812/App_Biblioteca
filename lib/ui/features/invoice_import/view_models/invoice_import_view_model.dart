@@ -134,6 +134,9 @@ class InvoiceImportViewModel extends ChangeNotifier {
         );
     return base.copyWith(
       isbn13: src.isbn13,
+      authors: base.authors.isEmpty && src.guessedAuthor != null
+          ? [src.guessedAuthor!]
+          : null,
       collection: collection,
       copies: src.quantity,
       purchase: Purchase(

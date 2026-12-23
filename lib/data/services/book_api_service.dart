@@ -33,6 +33,19 @@ class BookApiService {
         const [];
   }
 
+  /// Ficha completa de un volumen (trae la descripción entera y las páginas,
+  /// que a veces faltan en los resultados de búsqueda).
+  Future<Map<String, dynamic>?> googleVolume(String id) =>
+      _getJson(Uri.https('www.googleapis.com', '/books/v1/volumes/$id'));
+
+  /// Edición de Open Library por ISBN: páginas, editorial y enlace a la obra.
+  Future<Map<String, dynamic>?> openLibraryEdition(String isbn13) =>
+      _getJson(Uri.https('openlibrary.org', '/isbn/$isbn13.json'));
+
+  /// Cualquier recurso de Open Library por su clave, p. ej. "/works/OL123W".
+  Future<Map<String, dynamic>?> openLibraryKey(String key) =>
+      _getJson(Uri.https('openlibrary.org', '$key.json'));
+
   Future<Map<String, dynamic>?> openLibraryByIsbn(String isbn13) async {
     final data = await _getJson(Uri.https('openlibrary.org', '/api/books', {
       'bibkeys': 'ISBN:$isbn13',

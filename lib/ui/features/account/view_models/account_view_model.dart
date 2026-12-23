@@ -145,6 +145,24 @@ class AccountViewModel extends ChangeNotifier {
     return null;
   }
 
+  /// Sube una portada a la nube y devuelve su enlace.
+  Future<String> uploadCover(List<int> bytes, String extension) async {
+    if (_session == null) throw CloudException('Inicia sesión para guardar la portada en la nube.');
+    final ext = extension.toLowerCase().replaceAll('jpeg', 'jpg');
+    final type = switch (ext) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
+    final name = '${DateTime.now().millisecondsSinceEpoch}.$ext';
+    String? url;
+    await _withSession((s) async {
+      url = await _cloud.uploadCover(s, name, bytes, type);
+    });
+    return url!;
+  }
+
   // --------------------------------------------------- Sincronización
 
   /// Sincroniza ahora. Devuelve true si terminó bien.

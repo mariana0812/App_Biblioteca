@@ -102,6 +102,17 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const Divider(height: 1, indent: 16, endIndent: 16),
                       _Row(
+                        icon: Icons.auto_fix_high,
+                        title: 'Completar datos que faltan',
+                        subtitle: 'Busca descripción, páginas, autor y portada de los libros incompletos',
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => const _CompleteAllDialog(),
+                        ),
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      _Row(
                         icon: Icons.bar_chart,
                         title: 'Estadísticas y compras',
                         subtitle: 'Cuánto has comprado y leído',
@@ -181,4 +192,101 @@ class _Row extends StatelessWidget {
                 : Text(subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
         onTap: onTap,
       );
+}
+
+/// Recorre los libros incompletos y les busca los datos que faltan.
+class _CompleteAllDialog extends StatefulWidget {
+  const _CompleteAllDialog();
+
+  @override
+  State<_CompleteAllDialog> createState() => _CompleteAllDialogState();
+}
+
+class _CompleteAllDialogState extends State<_CompleteAllDialog> {
+  int _done = 0;
+  int _total = 0;
+  int _improved = 0;
+  bool _running = true;
+  bool _cancel = false;
+
+  static bool _incomplete(Book b) =>
+      b.description == null ||
+      b.pageCount == null ||
+      b.authors.isEmpty ||
+      b.coverUrl == null ||
+      b.coverUrl!.contains('covers.openlibrary.org');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  Future<void> _run() async {
+    final scope = AppScope.of(context);
+    final todo = scope.library.allBooks.where(_incomplete).toList();
+    setState(() => _total = todo.length);
+    for (final book in todo) {
+      if (_cancel || !mounted) break;
+      try {
+        final after = await scope.lookup.completeMissing(book);
+        final changed = after.description != book.description ||
+            after.pageCount != book.pageCount ||
+            after.authors.length != book.authors.length ||
+            after.coverUrl != book.coverUrl;
+        final current = scope.library.byId(book.id);
+        if (changed && current != null) {
+          await scope.library.update(current.copyWith(
+            description: current.description ?? after.description,
+            pageCount: current.pageCount ?? after.pageCount,
+            authors: current.authors.isEmpty ? after.authors : null,
+            publisher: current.publisher ?? after.publisher,
+            publishedDate: current.publishedDate ?? after.publishedDate,
+            coverUrl: after.coverUrl,
+          ));
+          _improved++;
+        }
+      } catch (_) {
+        // Sin conexión o sin datos: sigue con el siguiente.
+      }
+      if (mounted) setState(() => _done++);
+    }
+    if (mounted) setState(() => _running = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: const Text('Completar datos'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_total == 0 && !_running)
+          const Text('Todos tus libros ya tienen sus datos.')
+        else ...[
+          LinearProgressIndicator(
+            value: _total == 0 ? null : _done / _total,
+            color: AppColors.accent,
+            backgroundColor: AppColors.sand,
+          ),
+          const SizedBox(height: 12),
+          Text(_running
+              ? 'Revisando $_done de $_total libros…'
+              : 'Listo: completé $_improved de $_total libros.'),
+        ],
+      ]),
+      actions: [
+        if (_running)
+          TextButton(
+            onPressed: () => setState(() => _cancel = true),
+            child: const Text('Detener'),
+          )
+        else
+          FilledButton(
+            style: AppTheme.filled(),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cerrar'),
+          ),
+      ],
+    );
+  }
 }

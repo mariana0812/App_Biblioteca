@@ -12,37 +12,160 @@ class BookLookupRepository {
 
   final BookApiService _api;
 
+  /// Busca en varias fuentes y combina lo que encuentre: lo que falte en
+  /// una se completa con la siguiente.
   Future<Book?> findByIsbn(String isbn13) async {
-    Book? google;
-    Book? openLibrary;
+    final found = <Book>[];
+
+    // 1. Google Books por ISBN, y la ficha completa del primer resultado.
     try {
-      final items = await _api.googleBooks('isbn:$isbn13', max: 3);
-      if (items.isNotEmpty) google = _fromGoogle(items.first);
+      final items = await _api.googleBooks('isbn:$isbn13', max: 5);
+      for (var i = 0; i < items.length; i++) {
+        var book = _fromGoogle(items[i]);
+        final id = items[i]['id'] as String?;
+        if (i == 0 && id != null && (book.description == null || book.pageCount == null)) {
+          final full = await _api.googleVolume(id);
+          if (full != null) book = _fill(book, _fromGoogle(full));
+        }
+        found.add(book);
+      }
     } catch (e) {
       debugPrint('Google Books falló para $isbn13: $e');
     }
+
+    // 2. Open Library: datos de la edición, y la descripción de la obra.
     try {
       final data = await _api.openLibraryByIsbn(isbn13);
-      if (data != null) openLibrary = _fromOpenLibraryData(data);
+      if (data != null) found.add(_fromOpenLibraryData(data));
     } catch (e) {
       debugPrint('Open Library falló para $isbn13: $e');
     }
-    if (google == null && openLibrary == null) return null;
+    try {
+      final extra = await _openLibraryEditionAndWork(isbn13);
+      if (extra != null) found.add(extra);
+    } catch (e) {
+      debugPrint('Open Library (obra) falló para $isbn13: $e');
+    }
 
-    final base = google ?? openLibrary!;
-    final other = google == null ? null : openLibrary;
-    return base.copyWith(
+    if (found.isEmpty) return null;
+    var book = found.first;
+    for (final other in found.skip(1)) {
+      book = _fill(book, other);
+    }
+
+    // 3. Sin descripción: busca otras ediciones del mismo título y autor.
+    if (book.description == null && book.title.isNotEmpty) {
+      try {
+        final desc = await _descriptionFromOtherEditions(book);
+        if (desc != null) book = book.copyWith(description: desc);
+      } catch (e) {
+        debugPrint('Búsqueda por título falló: $e');
+      }
+    }
+
+    return book.copyWith(
       isbn13: isbn13,
-      isbn10: base.isbn10 ?? other?.isbn10 ?? Isbn.to10(isbn13),
-      authors: base.authors.isNotEmpty ? base.authors : other?.authors,
-      publisher: base.publisher ?? other?.publisher,
-      publishedDate: base.publishedDate ?? other?.publishedDate,
-      pageCount: base.pageCount ?? other?.pageCount,
-      description: base.description ?? other?.description,
-      coverUrl: base.coverUrl ??
-          other?.coverUrl ??
-          BookApiService.openLibraryCoverUrl(isbn13),
+      isbn10: book.isbn10 ?? Isbn.to10(isbn13),
+      coverUrl: book.coverUrl ?? BookApiService.openLibraryCoverUrl(isbn13),
     );
+  }
+
+  /// Completa lo que le falte a un libro que ya está guardado, sin cambiar
+  /// lo que ya tiene (ni lo que escribiste a mano).
+  Future<Book> completeMissing(Book book) async {
+    Book? found;
+    final isbn = book.isbn13;
+    if (isbn != null) {
+      found = await findByIsbn(isbn);
+    } else if (book.title.isNotEmpty) {
+      final q = [book.title, if (book.authors.isNotEmpty) book.authors.first].join(' ');
+      final results = await searchByTitle(q);
+      if (results.isNotEmpty) found = results.first;
+    }
+    if (found == null) return book;
+    final hasRealCover = book.coverUrl != null && !book.coverUrl!.contains('covers.openlibrary.org');
+    return book.copyWith(
+      authors: book.authors.isEmpty ? found.authors : null,
+      publisher: book.publisher ?? found.publisher,
+      publishedDate: book.publishedDate ?? found.publishedDate,
+      pageCount: book.pageCount ?? found.pageCount,
+      description: book.description ?? found.description,
+      isbn10: book.isbn10 ?? found.isbn10,
+      coverUrl: hasRealCover ? null : found.coverUrl,
+    );
+  }
+
+  /// Llena los campos vacíos de [a] con los de [b].
+  Book _fill(Book a, Book b) => a.copyWith(
+        title: a.title.isEmpty ? b.title : null,
+        authors: a.authors.isEmpty && b.authors.isNotEmpty ? b.authors : null,
+        isbn13: a.isbn13 ?? b.isbn13,
+        isbn10: a.isbn10 ?? b.isbn10,
+        publisher: a.publisher ?? b.publisher,
+        publishedDate: a.publishedDate ?? b.publishedDate,
+        pageCount: a.pageCount ?? b.pageCount,
+        description: a.description ?? b.description,
+        coverUrl: a.coverUrl ?? b.coverUrl,
+        language: a.language ?? b.language,
+      );
+
+  Future<Book?> _openLibraryEditionAndWork(String isbn13) async {
+    final ed = await _api.openLibraryEdition(isbn13);
+    if (ed == null) return null;
+    String? description = _olText(ed['description']);
+    var authors = <String>[];
+    final works = ed['works'] as List?;
+    if (works != null && works.isNotEmpty) {
+      final key = (works.first as Map)['key'] as String?;
+      if (key != null) {
+        final work = await _api.openLibraryKey(key);
+        description ??= _olText(work?['description']);
+        for (final a in (work?['authors'] as List?) ?? const []) {
+          final authorKey = ((a as Map)['author'] as Map?)?['key'] as String?;
+          if (authorKey == null || authors.length >= 3) continue;
+          final author = await _api.openLibraryKey(authorKey);
+          final name = author?['name'] as String?;
+          if (name != null) authors.add(name);
+        }
+      }
+    }
+    final covers = ed['covers'] as List?;
+    final coverId = covers == null || covers.isEmpty ? null : covers.first;
+    final publishers = (ed['publishers'] as List?) ?? const [];
+    return Book(
+      id: '',
+      title: cleanText(ed['title'] as String?) ?? '',
+      authors: authors,
+      publisher: publishers.isEmpty ? null : publishers.first.toString(),
+      publishedDate: ed['publish_date'] as String?,
+      pageCount: (ed['number_of_pages'] as num?)?.toInt(),
+      description: cleanText(description),
+      coverUrl: coverId is num && coverId > 0
+          ? 'https://covers.openlibrary.org/b/id/$coverId-L.jpg'
+          : null,
+      addedAt: DateTime.now(),
+    );
+  }
+
+  /// Open Library guarda la descripción como texto o como {"value": "…"}.
+  static String? _olText(Object? v) =>
+      v is String ? v : (v is Map ? v['value'] as String? : null);
+
+  Future<String?> _descriptionFromOtherEditions(Book book) async {
+    final title = book.title.split(':').first.split(' - ').first.trim();
+    final q = [
+      'intitle:"$title"',
+      if (book.authors.isNotEmpty) 'inauthor:"${book.authors.first}"',
+    ].join(' ');
+    final items = await _api.googleBooks(q, max: 10);
+    for (final item in items) {
+      final b = _fromGoogle(item);
+      final lang = b.language;
+      if (b.description != null && (lang == null || lang == 'es' || book.language == lang)) {
+        return b.description;
+      }
+    }
+    return null;
   }
 
   Future<List<Book>> searchByTitle(String query) async {
