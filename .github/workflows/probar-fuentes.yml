@@ -1,0 +1,20 @@
+name: Probar fuentes
+
+# Prueba manual contra Google Books, Open Library, Internet Archive y
+# Wikipedia. Se lanza desde Actions > Run workflow.
+on:
+  workflow_dispatch:
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/lookup_live_test.dart --reporter expanded
+        env:
+          LIVE_LOOKUP: '1'

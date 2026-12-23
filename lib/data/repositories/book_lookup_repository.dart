@@ -5,8 +5,9 @@ import '../../domain/models/book.dart';
 import '../../domain/text_utils.dart';
 import '../services/book_api_service.dart';
 
-/// Busca datos de libros en línea (Google Books primero, Open Library para
-/// completar lo que falte) y los devuelve como borradores de [Book].
+/// Busca datos de libros en línea y los devuelve como borradores de [Book].
+/// Fuentes, en orden: Google Books, Open Library y, para la descripción,
+/// otras ediciones en Google Books, el Internet Archive y Wikipedia.
 class BookLookupRepository {
   BookLookupRepository({required BookApiService api}) : _api = api;
 
@@ -53,15 +54,8 @@ class BookLookupRepository {
       book = _fill(book, other);
     }
 
-    // 3. Sin descripción: busca otras ediciones del mismo título y autor.
-    if (book.description == null && book.title.isNotEmpty) {
-      try {
-        final desc = await _descriptionFromOtherEditions(book);
-        if (desc != null) book = book.copyWith(description: desc);
-      } catch (e) {
-        debugPrint('Búsqueda por título falló: $e');
-      }
-    }
+    // 3. Sin descripción: otras ediciones, Internet Archive y Wikipedia.
+    book = await _fillDescription(book, isbn13: isbn13);
 
     return book.copyWith(
       isbn13: isbn13,
@@ -82,17 +76,149 @@ class BookLookupRepository {
       final results = await searchByTitle(q);
       if (results.isNotEmpty) found = results.first;
     }
-    if (found == null) return book;
-    final hasRealCover = book.coverUrl != null && !book.coverUrl!.contains('covers.openlibrary.org');
-    return book.copyWith(
-      authors: book.authors.isEmpty ? found.authors : null,
-      publisher: book.publisher ?? found.publisher,
-      publishedDate: book.publishedDate ?? found.publishedDate,
-      pageCount: book.pageCount ?? found.pageCount,
-      description: book.description ?? found.description,
-      isbn10: book.isbn10 ?? found.isbn10,
-      coverUrl: hasRealCover ? null : found.coverUrl,
-    );
+    var result = book;
+    if (found != null) {
+      result = book.copyWith(
+        authors: book.authors.isEmpty ? found.authors : null,
+        publisher: book.publisher ?? found.publisher,
+        publishedDate: book.publishedDate ?? found.publishedDate,
+        pageCount: book.pageCount ?? found.pageCount,
+        description: book.description ?? found.description,
+        isbn10: book.isbn10 ?? found.isbn10,
+        coverUrl: _hasRealCover(book) ? null : found.coverUrl,
+      );
+    }
+    // Si sigue sin descripción, prueba con el título y autor que tú guardaste
+    // (a veces son mejores que los que trae la búsqueda por ISBN).
+    final sameAsFound = found != null &&
+        foldForSearch(mainTitle(found.title)) == foldForSearch(mainTitle(book.title));
+    if (result.description == null && !sameAsFound) {
+      result = await _fillDescription(result, isbn13: isbn);
+    }
+    return result;
+  }
+
+  /// La portada genérica de Open Library por ISBN casi nunca existe.
+  static bool _hasRealCover(Book b) =>
+      b.coverUrl != null && !b.coverUrl!.contains('covers.openlibrary.org/b/isbn/');
+
+  /// Prueba varias fuentes hasta encontrar una descripción. Si de paso
+  /// encuentra una portada y el libro no tiene, también la pone.
+  Future<Book> _fillDescription(Book book, {String? isbn13}) async {
+    if (book.description != null || book.title.isEmpty) return book;
+    final steps = <(String, Future<Book?> Function(Book))>[
+      ('otras ediciones', _fromOtherEditions),
+      if (isbn13 != null) ('Internet Archive', (b) => _fromArchive(b, isbn13)),
+      ('Wikipedia', _fromWikipedia),
+    ];
+    var current = book;
+    for (final (name, step) in steps) {
+      try {
+        final extra = await step(current);
+        if (extra == null) continue;
+        current = current.copyWith(
+          description: current.description ?? extra.description,
+          coverUrl: _hasRealCover(current) ? null : extra.coverUrl,
+        );
+        if (current.description != null) break;
+      } catch (e) {
+        debugPrint('$name falló: $e');
+      }
+    }
+    return current;
+  }
+
+  /// "El espejismo de Dios - 8. edición" -> "El espejismo de Dios"
+  static String mainTitle(String title) => title
+      .split(RegExp(r'\s[-–—]\s|:|\(|\['))
+      .first
+      .trim();
+
+  static String _lastName(String author) {
+    final a = author.contains(',') ? author.split(',').first : author.split(' ').last;
+    return foldForSearch(a.trim());
+  }
+
+  /// ¿El título encontrado es el mismo libro? (sin tildes ni mayúsculas)
+  static bool sameTitle(String wanted, String found) {
+    final w = foldForSearch(mainTitle(wanted));
+    final f = foldForSearch(found.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim());
+    if (w.length < 3 || f.length < 3) return false;
+    return w == f || (f.contains(w) && w.length >= 6) || (w.contains(f) && f.length >= 6);
+  }
+
+  Future<Book?> _fromOtherEditions(Book book) async {
+    final title = mainTitle(book.title);
+    final queries = [
+      if (book.authors.isNotEmpty) 'intitle:"$title" inauthor:"${book.authors.first}"',
+      'intitle:"$title"',
+    ];
+    for (final q in queries) {
+      final items = await _api.googleBooks(q, max: 15);
+      for (final item in items) {
+        final b = _fromGoogle(item);
+        final lang = b.language;
+        final authorOk = book.authors.isEmpty ||
+            b.authors.any((a) => _lastName(a) == _lastName(book.authors.first));
+        if (b.description != null &&
+            sameTitle(title, b.title) &&
+            authorOk &&
+            (lang == null || lang == 'es' || lang == book.language)) {
+          return Book(id: '', title: b.title, description: b.description, addedAt: DateTime.now());
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<Book?> _fromArchive(Book book, String isbn13) async {
+    final docs = await _api.archiveByIsbn(isbn13);
+    for (final d in docs) {
+      String? text(Object? v) => v is List ? v.map((e) => e.toString()).join('\n') : v?.toString();
+      final lang = foldForSearch(text(d['language']) ?? '');
+      final spanish = lang.isEmpty || lang.contains('spa') || lang.contains('es');
+      var desc = cleanText(text(d['description']));
+      if (desc != null && (desc.length < 60 || !spanish)) desc = null;
+      final id = d['identifier'] as String?;
+      return Book(
+        id: '',
+        title: text(d['title']) ?? '',
+        description: desc,
+        coverUrl: id == null ? null : BookApiService.archiveCoverUrl(id),
+        addedAt: DateTime.now(),
+      );
+    }
+    return null;
+  }
+
+  static const _bookWords = [
+    'libro', 'novela', 'ensayo', 'obra', 'cuento', 'relato', 'poemario', 'poesia',
+    'historieta', 'manga', 'saga', 'escrito por', 'publicado',
+  ];
+
+  Future<Book?> _fromWikipedia(Book book) async {
+    final title = mainTitle(book.title);
+    final author = book.authors.isEmpty ? '' : book.authors.first;
+    final pages = await _api.wikipediaSearch(author.isEmpty ? '$title libro' : '$title $author');
+    for (final p in pages) {
+      final pageTitle = p['title'] as String? ?? '';
+      if (!sameTitle(title, pageTitle)) continue;
+      final extract = cleanText(p['extract'] as String?);
+      if (extract == null || extract.length < 60) continue;
+      final about = foldForSearch('${p['description'] ?? ''} $extract');
+      final mentionsAuthor = author.isNotEmpty && about.contains(_lastName(author));
+      final isBook = _bookWords.any(about.contains);
+      if (!(mentionsAuthor || (author.isEmpty && isBook))) continue;
+      final image = (p['original'] as Map?)?['source'] as String?;
+      return Book(
+        id: '',
+        title: pageTitle,
+        description: '$extract\n\n(Fuente: Wikipedia)',
+        coverUrl: image,
+        addedAt: DateTime.now(),
+      );
+    }
+    return null;
   }
 
   /// Llena los campos vacíos de [a] con los de [b].
@@ -151,22 +277,6 @@ class BookLookupRepository {
   static String? _olText(Object? v) =>
       v is String ? v : (v is Map ? v['value'] as String? : null);
 
-  Future<String?> _descriptionFromOtherEditions(Book book) async {
-    final title = book.title.split(':').first.split(' - ').first.trim();
-    final q = [
-      'intitle:"$title"',
-      if (book.authors.isNotEmpty) 'inauthor:"${book.authors.first}"',
-    ].join(' ');
-    final items = await _api.googleBooks(q, max: 10);
-    for (final item in items) {
-      final b = _fromGoogle(item);
-      final lang = b.language;
-      if (b.description != null && (lang == null || lang == 'es' || book.language == lang)) {
-        return b.description;
-      }
-    }
-    return null;
-  }
 
   Future<List<Book>> searchByTitle(String query) async {
     List<Book> results = const [];
