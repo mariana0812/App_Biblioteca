@@ -98,7 +98,7 @@ class AccountCard extends StatelessWidget {
             color: AppColors.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.line),
+              side: BorderSide(color: AppColors.line),
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -138,7 +138,7 @@ class AccountCard extends StatelessWidget {
           color: AppColors.card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppColors.line),
+            side: BorderSide(color: AppColors.line),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),

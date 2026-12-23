@@ -96,7 +96,7 @@ class _Sidebar extends StatelessWidget {
 
     return Container(
       width: 252,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.sidebar,
         border: Border(right: BorderSide(color: AppColors.line)),
       ),
@@ -211,8 +211,8 @@ class _UserBlock extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.fromLTRB(14, 20, 14, 6),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: const BoxDecoration(
-            border: Border.symmetric(horizontal: BorderSide(color: Color(0xFFE6DCCF))),
+          decoration: BoxDecoration(
+            border: Border.symmetric(horizontal: BorderSide(color: AppColors.line)),
           ),
           child: InkWell(
             onTap: account.available && !account.signedIn ? () => openAccountScreen(context) : null,
@@ -230,7 +230,7 @@ class _UserBlock extends StatelessWidget {
                     Text(subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -249,7 +249,7 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
-        child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+        child: Text(text, style: TextStyle(fontSize: 12, color: AppColors.muted)),
       );
 }
 
@@ -277,7 +277,7 @@ class _NavItem extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected ? const Color(0xFFEBDFD2) : Colors.transparent,
+        color: selected ? AppColors.selected : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -286,7 +286,7 @@ class _NavItem extends StatelessWidget {
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: selected
-                ? const BoxDecoration(
+                ? BoxDecoration(
                     border: Border(left: BorderSide(color: AppColors.accent, width: 3)),
                   )
                 : null,
@@ -313,7 +313,7 @@ class _NavItem extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                   decoration: BoxDecoration(
-                    color: countStyle?.bg ?? const Color(0xFFEDE4D8),
+                    color: countStyle?.bg ?? AppColors.track,
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: Text('$count',
@@ -468,7 +468,7 @@ class _StatusTabs extends StatelessWidget {
         );
     final books = vm.view == LibraryView.books;
     return Container(
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
@@ -492,7 +492,7 @@ class _QuickPanel extends StatelessWidget {
     final p = book.purchase;
     return Container(
       width: 310,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.card,
         border: Border(left: BorderSide(color: AppColors.line)),
       ),
@@ -522,7 +522,7 @@ class _QuickPanel extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(book.authorsLabel,
-                  textAlign: TextAlign.center, style: const TextStyle(color: AppColors.inkSoft)),
+                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.inkSoft)),
             ),
           const SizedBox(height: 14),
           Center(
@@ -534,6 +534,16 @@ class _QuickPanel extends StatelessWidget {
               },
             ),
           ),
+          if (book.status == ReadingStatus.read) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: StarRating(
+                rating: book.rating,
+                size: 26,
+                onChanged: (v) => vm.update(book.withRating(v)),
+              ),
+            ),
+          ],
           if (book.status == ReadingStatus.reading) ...[
             const SizedBox(height: 10),
             ClipRRect(
@@ -542,7 +552,7 @@ class _QuickPanel extends StatelessWidget {
                 value: book.progress / 100,
                 minHeight: 6,
                 color: AppColors.accent,
-                backgroundColor: const Color(0xFFEDE4D8),
+                backgroundColor: AppColors.track,
               ),
             ),
           ],
@@ -550,7 +560,7 @@ class _QuickPanel extends StatelessWidget {
           const Text('Información de compra', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           if (p == null || p.isEmpty)
-            const Text('Sin datos de compra. Puedes agregarlos al editar el libro.',
+            Text('Sin datos de compra. Puedes agregarlos al editar el libro.',
                 style: TextStyle(fontSize: 13, color: AppColors.muted))
           else ...[
             if (p.store != null) _row('Tienda', p.store!),
@@ -563,7 +573,7 @@ class _QuickPanel extends StatelessWidget {
             Text(book.description!,
                 maxLines: 6,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.inkSoft)),
+                style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.inkSoft)),
           ],
           const SizedBox(height: 22),
           OutlinedButton(
@@ -587,7 +597,7 @@ class _QuickPanel extends StatelessWidget {
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.muted))),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: AppColors.muted))),
           Text(value, style: const TextStyle(fontSize: 13)),
         ]),
       );

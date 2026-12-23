@@ -10,7 +10,9 @@ class StatusStyle {
   final Color fg;
   final Color dot;
 
-  static StatusStyle of(ReadingStatus s) => switch (s) {
+  static StatusStyle of(ReadingStatus s) => AppColors.isDark ? _dark(s) : _light(s);
+
+  static StatusStyle _light(ReadingStatus s) => switch (s) {
         ReadingStatus.pending =>
           const StatusStyle(Color(0xFFFBE7DF), Color(0xFF9A3F22), Color(0xFFC2583A)),
         ReadingStatus.reading =>
@@ -19,6 +21,17 @@ class StatusStyle {
           const StatusStyle(Color(0xFFE3EDDF), Color(0xFF3F6B39), Color(0xFF5E8F55)),
         ReadingStatus.wishlist =>
           const StatusStyle(Color(0xFFEDE4D8), Color(0xFF5E534B), Color(0xFFB8AA9A)),
+      };
+
+  static StatusStyle _dark(ReadingStatus s) => switch (s) {
+        ReadingStatus.pending =>
+          const StatusStyle(Color(0xFF4A2A1E), Color(0xFFF2B49A), Color(0xFFE0784F)),
+        ReadingStatus.reading =>
+          const StatusStyle(Color(0xFF473617), Color(0xFFF0CB7E), Color(0xFFE0AA3E)),
+        ReadingStatus.read =>
+          const StatusStyle(Color(0xFF263A23), Color(0xFFA9D49E), Color(0xFF79AE6E)),
+        ReadingStatus.wishlist =>
+          const StatusStyle(Color(0xFF3A312B), Color(0xFFD3C7BA), Color(0xFF9C8E80)),
       };
 }
 
@@ -104,7 +117,7 @@ Future<Book?> pickStatus(BuildContext context, Book book) async {
               ),
               title: Text(s.label),
               trailing: s == book.status
-                  ? const Icon(Icons.check, color: AppColors.accent)
+                  ? Icon(Icons.check, color: AppColors.accent)
                   : null,
               onTap: () => Navigator.pop(ctx, s),
             ),
@@ -114,6 +127,12 @@ Future<Book?> pickStatus(BuildContext context, Book book) async {
     ),
   );
   if (status == null || !context.mounted) return null;
+  if (status == ReadingStatus.read && book.status != ReadingStatus.read) {
+    // Recién terminado: pregunta qué le pareció (se puede saltar).
+    final stars = await pickRating(context, book.rating);
+    final done = book.withStatus(status);
+    return stars == null ? done : done.withRating(stars);
+  }
   if (status != ReadingStatus.reading) return book.withStatus(status);
   final progress = await pickProgress(context, book.progress);
   if (progress == null) return null;
@@ -164,6 +183,100 @@ class _ProgressDialogState extends State<_ProgressDialog> {
         FilledButton(
           style: AppTheme.filled(),
           onPressed: () => Navigator.pop(context, _value.round()),
+          child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Color de las estrellas.
+const starColor = Color(0xFFE0A630);
+
+/// Fila de 5 estrellas. Si hay [onChanged], se pueden tocar; tocar la
+/// misma estrella otra vez quita la calificación.
+class StarRating extends StatelessWidget {
+  const StarRating({super.key, required this.rating, this.onChanged, this.size = 22});
+
+  final int? rating;
+  final ValueChanged<int?>? onChanged;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = rating ?? 0;
+    return Semantics(
+      label: rating == null ? 'Sin calificar' : '$rating de 5 estrellas',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= 5; i++)
+            onChanged == null
+                ? Padding(
+                    padding: EdgeInsets.only(right: size * .08),
+                    child: _star(i <= value),
+                  )
+                : InkResponse(
+                    radius: size * .8,
+                    onTap: () => onChanged!(i == rating ? null : i),
+                    child: Padding(
+                      padding: EdgeInsets.all(size * .12),
+                      child: _star(i <= value),
+                    ),
+                  ),
+        ],
+      ),
+    );
+  }
+
+  Widget _star(bool on) => Icon(
+        on ? Icons.star_rounded : Icons.star_outline_rounded,
+        size: size,
+        color: on ? starColor : AppColors.border,
+      );
+}
+
+/// "¿Qué te pareció?" con estrellas. Devuelve 1–5, o null si se salta.
+Future<int?> pickRating(BuildContext context, int? initial) => showDialog<int>(
+      context: context,
+      builder: (_) => _RatingDialog(initial: initial),
+    );
+
+class _RatingDialog extends StatefulWidget {
+  const _RatingDialog({this.initial});
+  final int? initial;
+
+  @override
+  State<_RatingDialog> createState() => _RatingDialogState();
+}
+
+class _RatingDialogState extends State<_RatingDialog> {
+  late int? _stars = widget.initial;
+
+  static const _words = ['', 'No me gustó', 'Regular', 'Bueno', 'Muy bueno', '¡Me encantó!'];
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.card,
+      title: Text('¿Qué te pareció?', style: AppTheme.serif(22)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          StarRating(rating: _stars, size: 38, onChanged: (v) => setState(() => _stars = v)),
+          const SizedBox(height: 8),
+          Text(_stars == null ? 'Toca las estrellas' : _words[_stars!],
+              style: TextStyle(color: AppColors.muted, fontSize: 14)),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Ahora no'),
+        ),
+        FilledButton(
+          style: AppTheme.filled(),
+          onPressed: _stars == null ? null : () => Navigator.pop(context, _stars),
           child: const Text('Guardar'),
         ),
       ],

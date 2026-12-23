@@ -10,6 +10,7 @@ import 'data/services/invoice_pdf_service.dart';
 import 'data/services/local_storage_service.dart';
 import 'ui/features/account/view_models/account_view_model.dart';
 import 'ui/features/library/view_models/library_view_model.dart';
+import 'ui/features/settings/view_models/appearance_view_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,12 +25,17 @@ Future<void> main() async {
   );
   final lookup = BookLookupRepository(api: BookApiService());
   final invoices = InvoicePdfService();
+  final appearance = AppearanceViewModel(
+    store: LocalStorageService(fileName: 'preferencias.json'),
+  );
+  await appearance.load();
 
   runApp(GestorLibrosApp(
     library: library,
     lookup: lookup,
     invoices: invoices,
     account: account,
+    appearance: appearance,
   ));
   await library.load();
   await account.init();

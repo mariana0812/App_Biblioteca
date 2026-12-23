@@ -58,7 +58,7 @@ class _SearchBoxState extends State<SearchBox> {
           suffixIcon: hasText
               ? IconButton(
                   tooltip: 'Borrar búsqueda',
-                  icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
+                  icon: Icon(Icons.close, size: 18, color: AppColors.muted),
                   onPressed: widget.vm.clearQuery,
                 )
               : null,

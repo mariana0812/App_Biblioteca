@@ -53,6 +53,7 @@ class _BookEditScreenState extends State<BookEditScreen> {
   bool _completing = false;
   late ReadingStatus _status = _b.status;
   late double _progress = _b.progress.toDouble();
+  late int? _rating = _b.rating;
 
   List<TextEditingController> get _all => [
         _title, _authors, _isbn13, _isbn10, _publisher, _published, _pages,
@@ -109,6 +110,7 @@ class _BookEditScreenState extends State<BookEditScreen> {
           : null,
       purchase: purchase.isEmpty ? null : purchase,
       notes: _nullIfEmpty(_notes.text),
+      rating: _rating,
     );
   }
 
@@ -353,7 +355,7 @@ class _BookEditScreenState extends State<BookEditScreen> {
                         showCheckmark: false,
                         selectedColor: StatusStyle.of(s).bg,
                         backgroundColor: AppColors.card,
-                        side: const BorderSide(color: AppColors.line),
+                        side: BorderSide(color: AppColors.line),
                         labelStyle: TextStyle(
                           color: _status == s ? StatusStyle.of(s).fg : AppColors.inkSoft,
                           fontWeight: _status == s ? FontWeight.w600 : FontWeight.w400,
@@ -376,6 +378,15 @@ class _BookEditScreenState extends State<BookEditScreen> {
                     ),
                     SizedBox(width: 48, child: Text('${_progress.round()} %')),
                   ]),
+                if (_status == ReadingStatus.read)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(children: [
+                      Text('Tu calificación', style: TextStyle(color: AppColors.inkSoft)),
+                      const SizedBox(width: 12),
+                      StarRating(rating: _rating, size: 28, onChanged: (v) => setState(() => _rating = v)),
+                    ]),
+                  ),
                 const SizedBox(height: 8),
                 _section('Tu ejemplar'),
                 Padding(

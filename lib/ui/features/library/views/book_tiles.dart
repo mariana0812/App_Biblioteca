@@ -81,14 +81,19 @@ class BookGridTile extends StatelessWidget {
               book.authorsLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.inkSoft, fontStyle: FontStyle.italic),
+              style: TextStyle(fontSize: 12, color: AppColors.inkSoft, fontStyle: FontStyle.italic),
             ),
-          if (meta.isNotEmpty)
+          if (book.rating != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: StarRating(rating: book.rating, size: 12),
+            )
+          else if (meta.isNotEmpty)
             Text(
               meta,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.muted),
+              style: TextStyle(fontSize: 11, color: AppColors.muted),
             ),
         ],
       ),
@@ -139,11 +144,17 @@ class BookListTile extends StatelessWidget {
                       Text(book.authorsLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.inkSoft, fontSize: 13)),
+                          style: TextStyle(color: AppColors.inkSoft, fontSize: 13)),
                     if (meta.isNotEmpty)
-                      Text(meta, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Text(meta, style: TextStyle(color: AppColors.muted, fontSize: 12)),
                     const SizedBox(height: 6),
-                    StatusChip(book: book, small: true),
+                    Row(children: [
+                      StatusChip(book: book, small: true),
+                      if (book.rating != null) ...[
+                        const SizedBox(width: 8),
+                        StarRating(rating: book.rating, size: 14),
+                      ],
+                    ]),
                   ],
                 ),
               ),

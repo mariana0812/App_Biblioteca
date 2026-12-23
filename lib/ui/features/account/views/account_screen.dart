@@ -167,7 +167,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 'Los libros que ya tienes en este equipo se suben a tu cuenta '
                 'al entrar.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
+                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.muted),
               ),
             ],
           ),

@@ -27,18 +27,18 @@ Future<String?> pickCover(BuildContext context) async {
         const SizedBox(height: 8),
         if (isMobile) ...[
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined, color: AppColors.accent),
+            leading: Icon(Icons.photo_camera_outlined, color: AppColors.accent),
             title: const Text('Tomar foto'),
             onTap: () => Navigator.pop(ctx, _Source.camera),
           ),
           ListTile(
-            leading: const Icon(Icons.photo_library_outlined, color: AppColors.accent),
+            leading: Icon(Icons.photo_library_outlined, color: AppColors.accent),
             title: const Text('Elegir de la galería'),
             onTap: () => Navigator.pop(ctx, _Source.gallery),
           ),
         ] else
           ListTile(
-            leading: const Icon(Icons.image_outlined, color: AppColors.accent),
+            leading: Icon(Icons.image_outlined, color: AppColors.accent),
             title: const Text('Elegir una imagen'),
             subtitle: const Text('JPG, PNG o WEBP'),
             onTap: () => Navigator.pop(ctx, _Source.file),

@@ -29,7 +29,7 @@ class ReadingProgressCard extends StatelessWidget {
               value: vm.readRatio,
               strokeWidth: 6,
               color: AppColors.accent,
-              backgroundColor: const Color(0xFFE2D4C3),
+              backgroundColor: AppColors.trackDeep,
               strokeCap: StrokeCap.round,
             ),
           ),
@@ -46,11 +46,11 @@ class ReadingProgressCard extends StatelessWidget {
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))
                       : Text('Mi lectura · ${DateTime.now().year}', style: AppTheme.serif(18)),
                 ),
-                if (compact) Text('$pct%', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                if (compact) Text('$pct%', style: TextStyle(fontSize: 12, color: AppColors.muted)),
               ]),
               const SizedBox(height: 4),
               Text('${vm.readCount} de $owned libros leídos${compact ? '' : ' ($pct%)'}',
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.inkSoft)),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.inkSoft)),
               if (compact) ...[
                 const SizedBox(height: 8),
                 ClipRRect(
@@ -59,7 +59,7 @@ class ReadingProgressCard extends StatelessWidget {
                     value: vm.readRatio,
                     minHeight: 6,
                     color: AppColors.accent,
-                    backgroundColor: const Color(0xFFEDE4D8),
+                    backgroundColor: AppColors.track,
                   ),
                 ),
               ],

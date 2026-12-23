@@ -29,7 +29,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
           bottomNavigationBar: NavigationBar(
             backgroundColor: AppColors.card,
-            indicatorColor: const Color(0xFFF6E1D8),
+            indicatorColor: AppColors.accentSoft,
             height: 70,
             selectedIndex: _tab == 0 ? 0 : 2,
             onDestinationSelected: (i) {
@@ -39,7 +39,7 @@ class _HomeShellState extends State<HomeShell> {
                 setState(() => _tab = i == 0 ? 0 : 1);
               }
             },
-            destinations: const [
+            destinations: [
               NavigationDestination(
                 icon: Icon(Icons.auto_stories_outlined),
                 selectedIcon: Icon(Icons.auto_stories, color: AppColors.accent),

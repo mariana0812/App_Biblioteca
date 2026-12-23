@@ -82,7 +82,7 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
                 const Text('Importar factura'),
                 Text(
                   vm.enriching ? 'Buscando cada libro…' : 'Revisa los libros y agrégalos',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.muted),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.muted),
                 ),
               ],
             ),
@@ -99,7 +99,7 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
               : SafeArea(
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.cream,
                       border: Border(top: BorderSide(color: AppColors.line)),
                     ),
@@ -146,11 +146,11 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.receipt_long_outlined, size: 56, color: AppColors.border),
+              Icon(Icons.receipt_long_outlined, size: 56, color: AppColors.border),
               const SizedBox(height: 12),
               Text('Elige la factura de tu compra', style: AppTheme.serif(20)),
               const SizedBox(height: 6),
-              const Text('Leo los ISBN del PDF y busco los datos de cada libro.',
+              Text('Leo los ISBN del PDF y busco los datos de cada libro.',
                   textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
               const SizedBox(height: 18),
               FilledButton.icon(
@@ -178,7 +178,7 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(children: [
-            const Icon(Icons.description_outlined, color: AppColors.accent),
+            Icon(Icons.description_outlined, color: AppColors.accent),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -193,7 +193,7 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
                       '${vm.items.length} libros encontrados',
                       if (owned > 0) '$owned ya los tienes',
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                 ],
               ),
@@ -210,7 +210,7 @@ class _InvoiceImportScreenState extends State<InvoiceImportScreen> {
               value: vm.items.isEmpty ? null : vm.lookedUp / vm.items.length,
               minHeight: 6,
               color: AppColors.accent,
-              backgroundColor: const Color(0xFFE4D8C9),
+              backgroundColor: AppColors.trackDeep,
             ),
           ),
         ],
@@ -246,7 +246,7 @@ class _ItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final book = vm.draftFor(item);
     final (String status, Color color) = switch (item.status) {
-      _ when item.owned != null => ('Ya lo tienes · márcalo para sumar una copia', const Color(0xFF80520E)),
+      _ when item.owned != null => ('Ya lo tienes · márcalo para sumar una copia', AppColors.warn),
       LookupStatus.pending => ('Buscando datos…', AppColors.muted),
       LookupStatus.found => ('Datos encontrados', AppColors.ok),
       LookupStatus.notFound => ('Sin datos en línea · se usa el título de la factura', AppColors.muted),
@@ -255,7 +255,7 @@ class _ItemTile extends StatelessWidget {
       onTap: () => vm.toggle(item, !item.selected),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
         child: Row(children: [
           BookCover(book: book, width: 42, height: 63, radius: 3, shadow: true),
           const SizedBox(width: 12),
@@ -271,13 +271,13 @@ class _ItemTile extends StatelessWidget {
                   Text(book.authorsLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                      style: TextStyle(fontSize: 12, color: AppColors.inkSoft)),
                 Text(
                   [
                     'ISBN ${item.source.isbn13}',
                     if (item.source.quantity > 1) '${item.source.quantity} copias',
                   ].join(' · '),
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                  style: TextStyle(fontSize: 11, color: AppColors.muted),
                 ),
                 if (item.source.unitPrice != null)
                   Text(formatMoney(item.source.unitPrice!),

@@ -123,7 +123,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(details,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                                style: TextStyle(fontSize: 13, color: AppColors.muted)),
                           ),
                         const SizedBox(height: 14),
                         Wrap(
@@ -143,6 +143,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             for (final t in book.tags) _Tag(t),
                           ],
                         ),
+                        if (book.status == ReadingStatus.read) ...[
+                          const SizedBox(height: 12),
+                          StarRating(
+                            rating: book.rating,
+                            size: 30,
+                            onChanged: (v) => library.update(book.withRating(v)),
+                          ),
+                          if (book.rating == null)
+                            Text('¿Qué te pareció? Toca las estrellas',
+                                style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                        ],
                         if (book.status == ReadingStatus.reading) ...[
                           const SizedBox(height: 14),
                           Row(children: [
@@ -153,7 +164,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                   value: book.progress / 100,
                                   minHeight: 6,
                                   color: AppColors.accent,
-                                  backgroundColor: const Color(0xFFEDE4D8),
+                                  backgroundColor: AppColors.track,
                                 ),
                               ),
                             ),
@@ -175,7 +186,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Este libro aún no tiene descripción.',
+                          Text('Este libro aún no tiene descripción.',
                               style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
                           const SizedBox(height: 10),
                           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -218,7 +229,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                               overflow: _expanded || !longDescription
                                   ? TextOverflow.visible
                                   : TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF3D352F)),
+                              style: TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
                             ),
                           ),
                           if (longDescription)
@@ -330,7 +341,7 @@ class _PurchaseGrid extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Sin datos de compra. Agrégalos con "Editar datos".',
+          Text('Sin datos de compra. Agrégalos con "Editar datos".',
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
           if (book.isbn13 != null) ...[
             const SizedBox(height: 8),
@@ -346,7 +357,7 @@ class _PurchaseGrid extends StatelessWidget {
           FractionallySizedBox(
             widthFactor: label.startsWith('ISBN') ? 1 : .5,
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: '$label: ', style: const TextStyle(color: AppColors.muted)),
+              TextSpan(text: '$label: ', style: TextStyle(color: AppColors.muted)),
               TextSpan(text: value),
             ]), style: const TextStyle(fontSize: 13.5)),
           ),

@@ -8,6 +8,7 @@ import '../../../../app_scope.dart';
 import '../../../../domain/models/book.dart';
 import '../../../core/format.dart';
 import '../../../core/theme.dart';
+import '../view_models/appearance_view_model.dart';
 import '../../account/views/account_widgets.dart';
 import '../../library/views/reading_progress_card.dart';
 import 'stats_screen.dart';
@@ -80,6 +81,8 @@ class SettingsScreen extends StatelessWidget {
                     _Stat('${library.collections.length}', 'colecciones'),
                   ]),
                   const SizedBox(height: 12),
+                  const _AppearanceCard(),
+                  const SizedBox(height: 12),
                   Container(
                     decoration: BoxDecoration(
                       color: AppColors.card,
@@ -127,18 +130,84 @@ class SettingsScreen extends StatelessWidget {
                           icon: Icons.folder_outlined,
                           title: 'Dónde se guardan tus datos',
                           subtitleWidget: SelectableText(snap.data ?? '…',
-                              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                              style: TextStyle(fontSize: 12, color: AppColors.muted)),
                         ),
                       ),
                     ]),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Los datos de los libros vienen de Google Books y Open Library.',
+                  Text('Los datos de los libros vienen de Google Books y Open Library.',
                       style: TextStyle(fontSize: 13, color: AppColors.muted)),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Modo claro, oscuro o automático (como el sistema).
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
+
+  static const _icons = {
+    AppearanceMode.system: Icons.brightness_auto_outlined,
+    AppearanceMode.light: Icons.light_mode_outlined,
+    AppearanceMode.dark: Icons.dark_mode_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final appearance = AppScope.of(context).appearance;
+    return ListenableBuilder(
+      listenable: appearance,
+      builder: (context, _) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.palette_outlined, color: AppColors.accent),
+              const SizedBox(width: 12),
+              const Text('Apariencia', style: TextStyle(fontSize: 15)),
+            ]),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 36),
+              child: Text(
+                appearance.mode == AppearanceMode.system
+                    ? 'Automático usa el modo de tu computador o celular'
+                    : 'Modo ${appearance.mode.label.toLowerCase()}',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<AppearanceMode>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: AppColors.accentSoft,
+                  selectedForegroundColor: AppColors.accentDeep,
+                  foregroundColor: AppColors.inkSoft,
+                  side: BorderSide(color: AppColors.border),
+                ),
+                segments: [
+                  for (final m in AppearanceMode.values)
+                    ButtonSegment(value: m, icon: Icon(_icons[m], size: 18), label: Text(m.label)),
+                ],
+                selected: {appearance.mode},
+                onSelectionChanged: (set) => appearance.setMode(set.first),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -161,7 +230,7 @@ class _Stat extends StatelessWidget {
           ),
           child: Column(children: [
             Text(value, style: AppTheme.serif(24)),
-            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       );
@@ -189,7 +258,7 @@ class _Row extends StatelessWidget {
         subtitle: subtitleWidget ??
             (subtitle == null
                 ? null
-                : Text(subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+                : Text(subtitle!, style: TextStyle(fontSize: 12, color: AppColors.muted))),
         onTap: onTap,
       );
 }

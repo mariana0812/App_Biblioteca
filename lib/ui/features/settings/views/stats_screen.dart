@@ -63,7 +63,7 @@ class StatsScreen extends StatelessWidget {
                     const SizedBox(height: 22),
                     const _Title('Compras por tienda'),
                     if (byStore.isEmpty)
-                      const Text('Aún no hay precios registrados. Se llenan al importar facturas.',
+                      Text('Aún no hay precios registrados. Se llenan al importar facturas.',
                           style: TextStyle(color: AppColors.muted))
                     else
                       for (final e in byStore)
@@ -100,7 +100,7 @@ class _Big extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           FittedBox(child: Text(value, style: AppTheme.serif(26))),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
         ]),
       );
 }

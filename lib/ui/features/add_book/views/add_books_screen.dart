@@ -62,7 +62,7 @@ class _AddBooksScreenState extends State<AddBooksScreen> {
       appBar: AppBar(
         toolbarHeight: 72,
         titleSpacing: 0,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Agregar libros'),
@@ -92,7 +92,7 @@ class _AddBooksScreenState extends State<AddBooksScreen> {
                     ),
                   ),
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6, left: 4),
                   child: Text('Datos de Google Books y Open Library',
                       style: TextStyle(fontSize: 12, color: AppColors.muted)),
@@ -136,7 +136,7 @@ class _AddBooksScreenState extends State<AddBooksScreen> {
                     child: Text(vm.error!, textAlign: TextAlign.center),
                   )
                 else if (vm.searched && vm.results.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(24),
                     child: Text('No encontré resultados. Prueba con otras palabras o agrégalo a mano.',
                         textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
@@ -217,7 +217,7 @@ class _ResultRow extends StatelessWidget {
       onTap: onAdd,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
         child: Row(children: [
           BookCover(book: book, width: 44, height: 66, radius: 3, shadow: true),
           const SizedBox(width: 12),
@@ -233,22 +233,22 @@ class _ResultRow extends StatelessWidget {
                   Text(subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                      style: TextStyle(fontSize: 12, color: AppColors.inkSoft)),
                 if (owned)
-                  const Text('Ya lo tienes',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF80520E), fontWeight: FontWeight.w500)),
+                  Text('Ya lo tienes',
+                      style: TextStyle(fontSize: 12, color: AppColors.warn, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
           IconButton(
             tooltip: 'A la lista de deseos',
             onPressed: onWish,
-            icon: const Icon(Icons.bookmark_add_outlined, color: AppColors.muted),
+            icon: Icon(Icons.bookmark_add_outlined, color: AppColors.muted),
           ),
           IconButton(
             tooltip: 'Agregar a mi biblioteca',
             onPressed: onAdd,
-            icon: const Icon(Icons.add_circle_outline, color: AppColors.accent),
+            icon: Icon(Icons.add_circle_outline, color: AppColors.accent),
           ),
         ]),
       ),

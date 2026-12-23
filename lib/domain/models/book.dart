@@ -109,6 +109,9 @@ class Book {
   /// Cuándo lo terminaste de leer.
   final DateTime? finishedAt;
 
+  /// Calificación de 1 a 5 estrellas (null = sin calificar).
+  final int? rating;
+
   bool get owned => status != ReadingStatus.wishlist;
 
   /// "Leyendo · 34%", "Pendiente"…
@@ -145,6 +148,7 @@ class Book {
     ReadingStatus? status,
     int? progress,
     DateTime? finishedAt,
+    int? rating,
   }) =>
       Book(
         id: id ?? this.id,
@@ -169,6 +173,34 @@ class Book {
         status: status ?? this.status,
         progress: progress ?? this.progress,
         finishedAt: finishedAt ?? this.finishedAt,
+        rating: rating ?? this.rating,
+      );
+
+  /// Pone (1–5) o quita (null) la calificación.
+  Book withRating(int? stars) => Book(
+        id: id,
+        title: title,
+        authors: authors,
+        isbn13: isbn13,
+        isbn10: isbn10,
+        publisher: publisher,
+        publishedDate: publishedDate,
+        pageCount: pageCount,
+        description: description,
+        coverUrl: coverUrl,
+        language: language,
+        collection: collection,
+        tags: tags,
+        copies: copies,
+        addedAt: addedAt,
+        updatedAt: updatedAt,
+        bookmarked: bookmarked,
+        purchase: purchase,
+        notes: notes,
+        status: status,
+        progress: progress,
+        finishedAt: finishedAt,
+        rating: stars == null ? null : stars.clamp(1, 5),
       );
 
   /// Cambia el estado de lectura y guarda cuándo se terminó.
@@ -206,6 +238,7 @@ class Book {
         'status': status.name,
         if (progress > 0) 'progress': progress,
         if (finishedAt != null) 'finishedAt': finishedAt!.toIso8601String(),
+        if (rating != null) 'rating': rating,
       };
 
   factory Book.fromJson(Map<String, dynamic> j) => Book(
@@ -235,6 +268,7 @@ class Book {
         status: ReadingStatus.parse(j['status'] as String?),
         progress: ((j['progress'] as num?)?.toInt() ?? 0).clamp(0, 100),
         finishedAt: DateTime.tryParse((j['finishedAt'] as String?) ?? ''),
+        rating: (j['rating'] as num?)?.toInt().clamp(1, 5),
       );
 
   static List<String> _stringList(Object? value) =>

@@ -110,7 +110,7 @@ class ViewSwitcher extends StatelessWidget {
                 color: on ? AppColors.card : Colors.transparent,
                 borderRadius: BorderRadius.circular(9),
                 boxShadow: on
-                    ? const [BoxShadow(color: Color(0x1F3C2814), blurRadius: 3, offset: Offset(0, 1))]
+                    ? [BoxShadow(color: AppColors.shadow, blurRadius: 3, offset: Offset(0, 1))]
                     : null,
               ),
               child: Text(
@@ -174,12 +174,12 @@ class _BooksView extends StatelessWidget {
                     label: Text(entry.$1),
                     selected: vm.statusFilter == entry.$2,
                     showCheckmark: false,
-                    selectedColor: const Color(0xFFF6E1D8),
+                    selectedColor: AppColors.accentSoft,
                     backgroundColor: AppColors.card,
-                    side: const BorderSide(color: AppColors.line),
+                    side: BorderSide(color: AppColors.line),
                     labelStyle: TextStyle(
                       fontSize: 12.5,
-                      color: vm.statusFilter == entry.$2 ? const Color(0xFF9A3F22) : AppColors.inkSoft,
+                      color: vm.statusFilter == entry.$2 ? AppColors.accentDeep : AppColors.inkSoft,
                     ),
                     onSelected: (_) => vm.setStatusFilter(entry.$2),
                   ),
@@ -455,7 +455,7 @@ class EmptyLibrary extends StatelessWidget {
                   ? 'Prueba con otra búsqueda o cambia el filtro.'
                   : 'Agrega libros por título, ISBN o con la factura en PDF.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted),
+              style: TextStyle(color: AppColors.muted),
             ),
             if (!hasBooks) ...[
               const SizedBox(height: 18),
@@ -503,9 +503,9 @@ class CollectionsView extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                leading: const Icon(Icons.folder_outlined, color: AppColors.accent),
+                leading: Icon(Icons.folder_outlined, color: AppColors.accent),
                 title: Text(e.key),
-                trailing: Text('${e.value}', style: const TextStyle(color: AppColors.muted)),
+                trailing: Text('${e.value}', style: TextStyle(color: AppColors.muted)),
                 onTap: () => vm.selectCollection(e.key),
               ),
             ),
@@ -530,7 +530,7 @@ class TagsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final tags = vm.tagCounts;
     if (tags.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(32),
           child: Text(
@@ -551,7 +551,7 @@ class TagsView extends StatelessWidget {
             ActionChip(
               avatar: const Icon(Icons.sell_outlined, size: 18),
               backgroundColor: AppColors.card,
-              side: const BorderSide(color: AppColors.line),
+              side: BorderSide(color: AppColors.line),
               label: Text('${e.key} · ${e.value}'),
               onPressed: () => vm.selectTag(e.key),
             ),
@@ -602,11 +602,11 @@ class AccountAvatar extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: size / 2,
-                  backgroundColor: const Color(0xFFE8D9C8),
-                  foregroundColor: const Color(0xFF7A4A30),
+                  backgroundColor: AppColors.trackDeep,
+                  foregroundColor: AppColors.accentDeep,
                   child: initial == null
                       ? Icon(Icons.person_outline, size: size * .5)
-                      : Text(initial, style: AppTheme.serif(size * .45, color: const Color(0xFF7A4A30))),
+                      : Text(initial, style: AppTheme.serif(size * .45, color: AppColors.accentDeep)),
                 ),
                 if (dot != null)
                   Positioned(
