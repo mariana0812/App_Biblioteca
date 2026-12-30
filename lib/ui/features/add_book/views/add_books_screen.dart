@@ -42,6 +42,8 @@ class _AddBooksScreenState extends State<AddBooksScreen> {
   Future<void> _add(Book book, {ReadingStatus? status}) async {
     final messenger = ScaffoldMessenger.of(context);
     final draft = status == null ? book : book.copyWith(status: status);
+    final library = AppScope.of(context).library;
+    final wish = library.wishFor(draft);
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => BookEditScreen(book: draft, isNew: true)),
     );
@@ -49,7 +51,9 @@ class _AddBooksScreenState extends State<AddBooksScreen> {
       messenger.showSnackBar(SnackBar(
         content: Text(status == ReadingStatus.wishlist
             ? '«${book.title}» quedó en tu lista de deseos'
-            : '«${book.title}» quedó en tu biblioteca'),
+            : wish != null && !(library.byId(wish.id)?.owned == false)
+                ? '«${book.title}» pasó de tu lista de deseos a tu biblioteca'
+                : '«${book.title}» quedó en tu biblioteca'),
       ));
     }
   }
@@ -148,7 +152,8 @@ class _AddBooksScreenState extends State<AddBooksScreen> {
                   for (final book in vm.results)
                     _ResultRow(
                       book: book,
-                      owned: book.isbn13 != null && library.byIsbn(book.isbn13!) != null,
+                      owned: library.ownedByIsbn(book.isbn13) != null,
+                      wished: library.wishFor(book) != null,
                       onAdd: () => _add(book),
                       onWish: () => _add(book, status: ReadingStatus.wishlist),
                     ),
@@ -197,12 +202,14 @@ class _ResultRow extends StatelessWidget {
   const _ResultRow({
     required this.book,
     required this.owned,
+    required this.wished,
     required this.onAdd,
     required this.onWish,
   });
 
   final Book book;
   final bool owned;
+  final bool wished;
   final VoidCallback onAdd;
   final VoidCallback onWish;
 
@@ -234,6 +241,9 @@ class _ResultRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                if (wished && !owned)
+                  Text('En tu lista de deseos',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w500)),
                 if (owned)
                   Text('Ya lo tienes',
                       style: TextStyle(fontSize: 12, color: AppColors.warn, fontWeight: FontWeight.w500)),

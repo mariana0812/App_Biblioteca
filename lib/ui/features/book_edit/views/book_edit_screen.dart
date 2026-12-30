@@ -166,19 +166,20 @@ class _BookEditScreenState extends State<BookEditScreen> {
       if (!widget.isNew) {
         await library.update(book);
       } else {
-        final existing = book.isbn13 == null ? null : library.byIsbn(book.isbn13!);
+        // Si lo que ya existe es un deseo y este libro sí lo tienes, no es un
+        // repetido: addBought lo pasa de la lista de deseos a la biblioteca.
+        final existing = library.ownedByIsbn(book.isbn13) ??
+            (book.owned || book.isbn13 == null ? null : library.byIsbn(book.isbn13!));
         if (existing != null) {
-          final choice = await _askDuplicate(existing);
+          final choice = await _askDuplicate(existing, canAddCopy: book.owned);
           if (!mounted || choice == null) return;
           if (choice == _DuplicateChoice.addCopy) {
-            await library.update(
-              existing.copyWith(copies: existing.copies + book.copies),
-            );
+            await library.addCopies(existing, book.copies);
           } else {
-            await library.add(book);
+            await library.addBought(book);
           }
         } else {
-          await library.add(book);
+          await library.addBought(book);
         }
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -187,14 +188,16 @@ class _BookEditScreenState extends State<BookEditScreen> {
     }
   }
 
-  Future<_DuplicateChoice?> _askDuplicate(Book existing) =>
+  Future<_DuplicateChoice?> _askDuplicate(Book existing, {required bool canAddCopy}) =>
       showDialog<_DuplicateChoice>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Ya tienes este libro'),
+          title: Text(existing.owned ? 'Ya tienes este libro' : 'Ya está en tus deseos'),
           content: Text(
-            '«${existing.title}» ya está en tu biblioteca '
-            '(${existing.copies} ${existing.copies == 1 ? 'copia' : 'copias'}).',
+            existing.owned
+                ? '«${existing.title}» ya está en tu biblioteca '
+                    '(${existing.copies} ${existing.copies == 1 ? 'copia' : 'copias'}).'
+                : '«${existing.title}» ya está en tu lista de deseos.',
           ),
           actions: [
             TextButton(
@@ -205,10 +208,11 @@ class _BookEditScreenState extends State<BookEditScreen> {
               onPressed: () => Navigator.pop(context, _DuplicateChoice.separate),
               child: const Text('Guardar aparte'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _DuplicateChoice.addCopy),
-              child: const Text('Sumar una copia'),
-            ),
+            if (canAddCopy)
+              FilledButton(
+                onPressed: () => Navigator.pop(context, _DuplicateChoice.addCopy),
+                child: const Text('Sumar una copia'),
+              ),
           ],
         ),
       );

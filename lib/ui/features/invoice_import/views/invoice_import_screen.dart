@@ -247,6 +247,8 @@ class _ItemTile extends StatelessWidget {
     final book = vm.draftFor(item);
     final (String status, Color color) = switch (item.status) {
       _ when item.owned != null => ('Ya lo tienes · márcalo para sumar una copia', AppColors.warn),
+      _ when vm.library.wishFor(book) != null =>
+        ('Está en tu lista de deseos · pasará a tu biblioteca', AppColors.ok),
       LookupStatus.pending => ('Buscando datos…', AppColors.muted),
       LookupStatus.found => ('Datos encontrados', AppColors.ok),
       LookupStatus.notFound => ('Sin datos en línea · se usa el título de la factura', AppColors.muted),

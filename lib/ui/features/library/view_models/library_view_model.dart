@@ -6,6 +6,7 @@ import '../../../../data/repositories/library_repository.dart';
 import '../../../../domain/models/book.dart';
 import '../../../../domain/text_utils.dart';
 import '../../../../domain/use_cases/store_stats.dart';
+import '../../../../domain/use_cases/wishlist.dart';
 
 enum SortMode {
   recent('Agregados recientemente'),
@@ -217,10 +218,43 @@ class LibraryViewModel extends ChangeNotifier {
   Book? byId(String id) => _repo.byId(id);
   Book? byIsbn(String isbn13) => _repo.byIsbn(isbn13);
 
+  /// El libro con ese ISBN que ya tienes (sin contar la lista de deseos).
+  Book? ownedByIsbn(String? isbn13) {
+    if (isbn13 == null) return null;
+    for (final b in _repo.books) {
+      if (b.owned && b.isbn13 == isbn13) return b;
+    }
+    return null;
+  }
+
+  /// Si [bought] es un libro que tienes y estaba en la lista de deseos,
+  /// devuelve ese deseo.
+  Book? wishFor(Book bought) => bought.owned ? findWish(_repo.books, bought) : null;
+
   Future<Book> add(Book draft) async {
     final book = await _repo.add(draft);
     notifyListeners();
     return book;
+  }
+
+  /// Agrega un libro. Si estaba en la lista de deseos, sale de ahí y queda
+  /// en la biblioteca (devuelve true en ese caso).
+  Future<bool> addBought(Book draft) async {
+    final wish = wishFor(draft);
+    if (wish == null) {
+      await add(draft);
+      return false;
+    }
+    await update(fulfillWish(wish, draft));
+    return true;
+  }
+
+  /// Suma ejemplares a un libro que ya tienes. Si además estaba en la lista
+  /// de deseos, lo quita de ahí.
+  Future<void> addCopies(Book owned, int count) async {
+    final wish = wishFor(owned);
+    await update(owned.copyWith(copies: owned.copies + count));
+    if (wish != null) await delete(wish.id);
   }
 
   Future<List<Book>> addAll(Iterable<Book> drafts) async {
@@ -243,7 +277,9 @@ class LibraryViewModel extends ChangeNotifier {
   Future<void> toggleBookmark(Book book) =>
       update(book.copyWith(bookmarked: !book.bookmarked));
 
-  Future<void> addCopy(Book book) => update(book.copyWith(copies: book.copies + 1));
+  /// Suma una copia; si estaba en la lista de deseos, pasa a la biblioteca.
+  Future<void> addCopy(Book book) =>
+      book.owned ? addCopies(book, 1) : update(book.withStatus(ReadingStatus.pending));
 
   Future<void> addCollection(String name) async {
     await _repo.addCollection(name);

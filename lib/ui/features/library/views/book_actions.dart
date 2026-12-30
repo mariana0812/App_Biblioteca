@@ -30,7 +30,11 @@ Future<bool> handleBookAction(
     case BookAction.addCopy:
       await library.addCopy(book);
       messenger.showSnackBar(
-        SnackBar(content: Text('Ahora tienes ${book.copies + 1} copias')),
+        SnackBar(
+          content: Text(book.owned
+              ? 'Ahora tienes ${book.copies + 1} copias'
+              : '«${book.title}» pasó de tu lista de deseos a tu biblioteca'),
+        ),
       );
       return false;
     case BookAction.delete:

@@ -16,7 +16,7 @@ class ImportItem {
 
   final InvoiceItem source;
 
-  /// El libro ya está en la biblioteca.
+  /// El libro ya está en la biblioteca (la lista de deseos no cuenta).
   final Book? owned;
   LookupStatus status = LookupStatus.pending;
   Book? metadata;
@@ -76,7 +76,7 @@ class InvoiceImportViewModel extends ChangeNotifier {
       invoice = parsed;
       items = [
         for (final it in parsed.items)
-          ImportItem(it, owned: library.byIsbn(it.isbn13)),
+          ImportItem(it, owned: library.ownedByIsbn(it.isbn13)),
       ];
       if (items.isEmpty) {
         error = 'No encontré códigos ISBN en este PDF. Si la factura no los '
@@ -148,7 +148,8 @@ class InvoiceImportViewModel extends ChangeNotifier {
     );
   }
 
-  /// Agrega los seleccionados. Los que ya tenías suman copias.
+  /// Agrega los seleccionados. Los que ya tenías suman copias y los que
+  /// estaban en la lista de deseos pasan a la biblioteca.
   Future<int> importSelected() async {
     importing = true;
     _notify();
@@ -157,12 +158,16 @@ class InvoiceImportViewModel extends ChangeNotifier {
     for (final it in items.where((i) => i.selected)) {
       final owned = it.owned;
       if (owned != null) {
-        await library.update(
-          owned.copyWith(copies: owned.copies + it.source.quantity),
-        );
+        await library.addCopies(library.byId(owned.id) ?? owned, it.source.quantity);
+        count++;
+        continue;
+      }
+      final draft = draftFor(it);
+      if (library.wishFor(draft) != null) {
+        await library.addBought(draft);
         count++;
       } else {
-        drafts.add(draftFor(it));
+        drafts.add(draft);
       }
     }
     await library.addAll(drafts);
