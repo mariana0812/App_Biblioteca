@@ -23,11 +23,12 @@ class StatsScreen extends StatelessWidget {
           builder: (context, _) {
             final owned = vm.ownedBooks;
             final withPrice = owned.where((b) => b.purchase?.price != null).toList();
-            final byStore = vm.spentByStore.entries.toList()
-              ..sort((a, b) => b.value.compareTo(a.value));
+            final stores = vm.stores.where((s) => s.books > 0).toList();
+            final maxBooks = stores.fold(1, (m, s) => s.books > m ? s.books : m);
+            final spending = vm.stores.where((s) => s.spent > 0).toList()
+              ..sort((a, b) => b.spent.compareTo(a.spent));
             final byCollection = vm.collectionCounts.entries.where((e) => e.value > 0).toList()
               ..sort((a, b) => b.value.compareTo(a.value));
-            final maxStore = byStore.isEmpty ? 1.0 : byStore.first.value;
             final maxCollection = byCollection.isEmpty ? 1 : byCollection.first.value;
 
             return Center(
@@ -61,13 +62,25 @@ class StatsScreen extends StatelessWidget {
                         color: StatusStyle.of(s).dot,
                       ),
                     const SizedBox(height: 22),
-                    const _Title('Compras por tienda'),
-                    if (byStore.isEmpty)
+                    const _Title('Libros por tienda'),
+                    if (stores.isEmpty)
+                      Text('Aún no tienes libros registrados.',
+                          style: TextStyle(color: AppColors.muted))
+                    else
+                      for (final s in stores)
+                        _Bar(label: s.name, value: s.booksLabel, ratio: s.books / maxBooks),
+                    const SizedBox(height: 22),
+                    const _Title('Gastado por tienda'),
+                    if (spending.isEmpty)
                       Text('Aún no hay precios registrados. Se llenan al importar facturas.',
                           style: TextStyle(color: AppColors.muted))
                     else
-                      for (final e in byStore)
-                        _Bar(label: e.key, value: formatMoney(e.value), ratio: e.value / maxStore),
+                      for (final s in spending)
+                        _Bar(
+                          label: s.name,
+                          value: formatMoney(s.spent),
+                          ratio: s.spent / spending.first.spent,
+                        ),
                     const SizedBox(height: 22),
                     const _Title('Libros por colección'),
                     for (final e in byCollection)

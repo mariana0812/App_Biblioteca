@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../data/repositories/library_repository.dart';
 import '../../../../domain/models/book.dart';
 import '../../../../domain/text_utils.dart';
+import '../../../../domain/use_cases/store_stats.dart';
 
 enum SortMode {
   recent('Agregados recientemente'),
@@ -75,16 +76,8 @@ class LibraryViewModel extends ChangeNotifier {
         return p == null ? sum : sum + p * b.copies;
       });
 
-  Map<String, double> get spentByStore {
-    final m = <String, double>{};
-    for (final b in _repo.books) {
-      final p = b.purchase?.price;
-      if (p == null) continue;
-      final store = (b.purchase?.store?.isNotEmpty ?? false) ? b.purchase!.store! : 'Sin tienda';
-      m[store] = (m[store] ?? 0) + p * b.copies;
-    }
-    return m;
-  }
+  /// Libros y gasto por tienda.
+  List<StoreStat> get stores => storeStats(_repo.books);
 
   List<Book> get allBooks => _repo.books;
   List<String> get collections => _repo.collections;

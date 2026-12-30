@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app_scope.dart';
 import '../../../../domain/models/book.dart';
+import '../../../../domain/use_cases/store_stats.dart';
 import '../../../core/format.dart';
 import '../../../core/theme.dart';
 import '../view_models/appearance_view_model.dart';
@@ -81,6 +82,8 @@ class SettingsScreen extends StatelessWidget {
                     _Stat('${library.collections.length}', 'colecciones'),
                   ]),
                   const SizedBox(height: 12),
+                  _StoresCard(stores: library.stores.where((s) => s.books > 0).toList()),
+                  const SizedBox(height: 12),
                   const _AppearanceCard(),
                   const SizedBox(height: 12),
                   Container(
@@ -118,7 +121,7 @@ class SettingsScreen extends StatelessWidget {
                       _Row(
                         icon: Icons.bar_chart,
                         title: 'Estadísticas y compras',
-                        subtitle: 'Cuánto has comprado y leído',
+                        subtitle: 'Cuánto has comprado y leído, y libros por tienda',
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
                         ),
@@ -146,6 +149,55 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Cuántos libros tienes de cada tienda.
+class _StoresCard extends StatelessWidget {
+  const _StoresCard({required this.stores});
+  final List<StoreStat> stores;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.storefront_outlined, color: AppColors.accent),
+              const SizedBox(width: 12),
+              const Text('Libros por tienda', style: TextStyle(fontSize: 15)),
+            ]),
+            const SizedBox(height: 6),
+            if (stores.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 36),
+                child: Text('Aquí verás cuántos libros tienes de cada tienda.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ),
+            for (final s in stores)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 6),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(s.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(s.booksLabel,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+          ],
+        ),
+      );
 }
 
 /// Modo claro, oscuro o automático (como el sistema).
